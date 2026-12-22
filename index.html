@@ -144,6 +144,23 @@
   .nowplaying { display: block; width: 100%; min-height: 50px; border: 1px solid #2f7d50; color: var(--ivory); font-weight: 700; text-align: left; cursor: pointer;
                 padding: 10px 12px; border-radius: 10px; background: #12301f; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 
+  /* 音源の選択とファイル再生 */
+  .srcsel { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 20px; padding: 4px; border-radius: 14px; background: var(--panel); }
+  .srcsel button { min-height: 46px; border: none; border-radius: 10px; background: transparent; color: var(--dim); font-size: 16px; font-weight: 800; cursor: pointer; }
+  .srcsel button[aria-pressed="true"] { background: var(--panel2); color: var(--gold); }
+  .h-audio .spotifybox { margin-top: 10px; }
+  .vh { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; opacity: 0; overflow: hidden; }
+  #fileBox { position: relative; }
+  #fileBox .pick { display: flex; align-items: center; justify-content: center; margin: 10px 0 8px; font-size: 16px; color: var(--ivory); }
+  .vh:focus-visible + .pick { outline: 3px solid var(--gold); outline-offset: 3px; }
+  #fileList summary { min-height: 44px; display: flex; align-items: center; font-size: 14px; font-weight: 700; color: var(--dim); cursor: pointer; }
+  #fileNames { list-style: none; margin: 0 0 8px; padding: 0; max-height: 260px; overflow-y: auto; font-size: 15px; }
+  #fileNames li { padding: 6px 2px; border-top: 1px solid var(--line); line-height: 1.4; overflow-wrap: anywhere; }
+  #fileNames small { display: block; font-size: 13px; color: var(--dim); }
+  .filectl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .filectl > * { grid-column: 1 / -1; }
+  .filectl > #btnFilePause { grid-column: 1; } .filectl > #btnFilePlay { grid-column: 2; }
+
   /* プレイヤー画面：早押しボタン（金属の台座＋赤いドーム） */
   #scr-player { display: flex; flex-direction: column; min-height: calc(100vh - 56px); }
   #plStatus { font-size: 20px; min-height: 60px; display: flex; align-items: center; justify-content: center; }
@@ -179,7 +196,7 @@
                 grid-template-areas: "stage code" "stage sp" "players sp" "players close"; }
     .codebox { grid-area: code; display: block; text-align: center; padding: 10px 12px 14px; font-size: 18px; margin: 0 0 16px; }
     .codebox span { display: block; font-size: 82px; line-height: 1.05; }
-    .h-stage { grid-area: stage; } .spotifybox { grid-area: sp; margin: 0; align-self: start; } .h-players { grid-area: players; margin: 26px 0 0; }
+    .h-stage { grid-area: stage; } .h-audio { grid-area: sp; align-self: start; } .srcsel { margin-top: 0; } .h-players { grid-area: players; margin: 26px 0 0; }
     #btnCloseRoom { grid-area: close; }
     #scr-host .hrow { font-size: 22px; } #scr-host .hrow span:first-child { font-size: 40px; line-height: 1.2; }
     #hostState { font-size: 24px; padding: 18px; } #hostState.open { font-size: 40px; padding: 12px; }
@@ -312,7 +329,7 @@
   <div class="codebox">部屋コード<span id="hostCode">----</span></div>
   <div class="h-stage">
   <div class="hrow"><span id="hostQnum">第1問</span><span id="hostCount">参加者 0人</span></div>
-  <div id="hostState" class="statebox">待機中（曲を流してから「早押し開始」を押してください）</div>
+  <div id="hostState" class="statebox">待機中（「早押し開始」で曲と受付が始まります）</div>
   <div class="hctl">
     <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
     <button id="btnNext" class="bigbtn sub">次の問題へ<small>（早押しをリセット）</small></button>
@@ -322,7 +339,12 @@
   <ol id="buzzList" class="buzzlist"></ol>
   <p id="buzzEmpty" class="small">まだ誰も押していません</p>
   </div>
-  <div class="spotifybox">
+  <div class="h-audio">
+  <div class="srcsel" role="group" aria-label="音源">
+    <button id="btnSrcSpotify" aria-pressed="true">Spotify</button>
+    <button id="btnSrcFile" aria-pressed="false">ファイル</button>
+  </div>
+  <div id="spBox" class="spotifybox">
     <h3>🎧 Spotify連携（1位が押したら曲を自動で止める）</h3>
     <p id="spStatus" class="small">未連携</p>
     <button id="btnSpConnect" class="bigbtn sub">Spotifyと連携する</button>
@@ -348,6 +370,24 @@
       <button id="btnSpDisconnect" class="bigbtn sub">連携を解除</button>
     </div>
     <p id="spMsg" class="msg"></p>
+  </div>
+  <div id="fileBox" class="spotifybox hidden">
+    <h3>🎵 この端末の音楽ファイルを流す</h3>
+    <p class="small">ファイルはこの端末の中だけで再生し、どこにも送りません。ページを再読み込みすると、選び直しが必要です。</p>
+    <input id="fileInput" class="vh" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg">
+    <label for="fileInput" class="bigbtn sub pick">📂 音楽ファイルを選ぶ</label>
+    <p id="fileInfo" class="small"></p>
+    <details id="fileList" class="hidden"><summary>曲の一覧を見る（答えが見えます）</summary><ul id="fileNames"></ul></details>
+    <div class="filectl">
+      <button id="btnFileStart" class="bigbtn sub hidden">▶ 曲だけ先に流す</button>
+      <button id="fileNow" class="nowplaying hidden"></button>
+      <button id="btnFileNext" class="bigbtn sub hidden">⏭ 次の曲へ</button>
+      <button id="btnFilePause" class="bigbtn sub hidden">⏸ 一時停止</button>
+      <button id="btnFilePlay" class="bigbtn sub hidden">▶ 再開</button>
+    </div>
+    <p id="fileMsg" class="msg"></p>
+    <audio id="fileAudio" preload="auto"></audio>
+  </div>
   </div>
   <div class="h-players">
   <h3>参加者</h3>
@@ -912,15 +952,234 @@ function spPlayNext(restart){
       }
     }
     if (!r.ok) { spShowMsg("⚠ " + r.reason); return false; }
-    spNowTrack = spAnswerTrack = track;
+    spNowTrack = track;
+    if (audioSource === "spotify") spAnswerTrack = track; // 待っている間に音源を切り替えていたら、答えにしない
     if (spOrder === order) { spPos++; spStarted = true; } // 待っている間に別のプレイリストへ替わっていたら進めない
     spRenderPlaylist(); spShowMsg("");
     return true;
   }).catch(() => false).then(ok => {
-    if (!ok) spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
+    if (!ok && audioSource === "spotify") spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
     return ok;
   });
 }
+/* ================= ファイル再生（端末内の音楽ファイル） =================
+   選んだファイルは端末の中で再生するだけで、どこにも送らない。ブラウザの制約で、再読み込みすると選び直しになる。
+   曲順の規則は Spotify と同じ（spMakeOrder）。再生は audio 要素1つを使い回す（iOS で再生の許可を保つため）。 */
+let flTracks = [], flOrder = [], flPos = -1;     // 曲の全体（{ uri, name, artist, file, fails }）／シャッフルした順番／再生中の位置
+let flNowTrack = null, flLastUri = null;         // 再生中の曲／直前に流れた曲（再シャッフルで連続させないため）
+let flStarted = false, flShowName = false;       // 再生を始めたか／曲名（＝答え）を表示中か
+let flPlaySeq = 0, flLoadSeq = 0, flUrl = null;  // 新しい操作に追い越された結果を捨てるための番号／再生中のファイルのURL
+function flShowMsg(t){ $("fileMsg").textContent = t || ""; }
+
+/* ---- 曲名の取得：ID3v2（2.2 / 2.3 / 2.4）の曲名とアーティスト ---- */
+function id3Text(b){ // 先頭1バイトが文字コード、残りが本文。値が複数あれば配列で返す
+  const enc = b[0], d = b.subarray(1), dec = (label, x, opt) => new TextDecoder(label, opt).decode(x);
+  let s;
+  if (enc === 3) s = dec("utf-8", d);
+  else if (enc === 2) s = dec("utf-16be", d);
+  else if (enc === 1) s = dec((d[0] === 0xFE && d[1] === 0xFF) || (d[0] === 0 && d[1]) ? "utf-16be" : "utf-16le", d);
+  else {
+    s = Array.from(d, c => String.fromCharCode(c)).join(""); // 規格どおりなら Latin-1
+    if (d.some(c => c >= 0x81 && c <= 0x9F)) { // 日本の古いソフトは、ここに Shift_JIS を書いていることが多い
+      try {
+        const j = dec("shift_jis", d, { fatal: true });
+        if (/[\u3041-\u30FF]|[\u4E00-\u9FFF].*[\u4E00-\u9FFF]/.test(j) || !/[A-Za-z]/.test(j)) s = j;
+      } catch (e) {}
+    }
+  }
+  return s.replace(/\uFEFF/g, "").split("\0").map(x => x.trim()).filter(Boolean);
+}
+const id3Unsync = b => b.filter((c, i) => !(c === 0 && i > 0 && b[i - 1] === 0xFF)); // FF 00 → FF
+const id3Safe = (b, p) => (b[p] << 21) | (b[p + 1] << 14) | (b[p + 2] << 7) | b[p + 3];
+const id3Int = (b, p, n) => { let v = 0; for (let i = 0; i < n; i++) v = v * 256 + b[p + i]; return v; };
+function id3Frames(b, ver, flags){
+  const out = {}, v22 = ver === 2, head = v22 ? 6 : 10;
+  if (ver < 4 && (flags & 0x80)) b = id3Unsync(b);
+  const idAt = p => String.fromCharCode(...b.subarray(p, p + (v22 ? 3 : 4)));
+  const okAt = p => p >= b.length || b[p] === 0 || /^[A-Z0-9]{3,4}$/.test(idAt(p));
+  let p = 0;
+  if (!v22 && (flags & 0x40)) p = ver === 4 ? id3Safe(b, 0) : id3Int(b, 0, 4) + 4; // 拡張ヘッダーを飛ばす
+  while (p + head <= b.length && b[p] !== 0) {
+    const id = idAt(p);
+    if (!okAt(p)) break;
+    let size = v22 ? id3Int(b, p + 3, 3) : id3Int(b, p + 4, 4);
+    if (ver === 4) { // 2.4 の大きさは7ビットずつ。普通の32ビットで書く古いソフトもあるので、次の枠に正しくつながる方を採る
+      const safe = id3Safe(b, p + 4);
+      if (!((b[p + 4] | b[p + 5] | b[p + 6] | b[p + 7]) & 0x80) && okAt(p + head + safe)) size = safe;
+    }
+    const f = v22 ? 0 : b[p + 9], end = p + head + size;
+    if (/^(TIT2|TPE1|TT2|TP1)$/.test(id) && size > 1 && end <= b.length) {
+      let d = b.subarray(p + head, end);
+      const packed = ver === 4 ? f & 0x0C : f & 0xC0; // 圧縮・暗号化された枠は読まない
+      if (ver === 4) {
+        if (f & 0x40) d = d.subarray(1);
+        if (f & 0x01) d = d.subarray(4);
+        if ((f & 0x02) || (flags & 0x80)) d = id3Unsync(d);
+      } else if (f & 0x20) d = d.subarray(1);
+      const t = packed ? [] : id3Text(d);
+      if (t.length) out[/^TT|^TI/.test(id) ? "name" : "artist"] = /^TT|^TI/.test(id) ? t[0] : t.join(", ");
+    }
+    p = end;
+  }
+  return out;
+}
+async function id3Read(file){
+  const bytes = async (from, to) => new Uint8Array(await new Response(file.slice(from, to)).arrayBuffer());
+  try {
+    const h = await bytes(0, 10);
+    if (h.length < 10 || h[0] !== 0x49 || h[1] !== 0x44 || h[2] !== 0x33 || h[3] < 2 || h[3] > 4) return {}; // "ID3"
+    const size = id3Safe(h, 6), part = Math.min(size, 262144);
+    let r = id3Frames(await bytes(10, 10 + part), h[3], h[5]);
+    // 大きな画像の後ろに曲名があるときだけ、タグ全体を読む
+    if ((!r.name || !r.artist) && size > part) r = id3Frames(await bytes(10, 10 + size), h[3], h[5]);
+    return r;
+  } catch (e) { return {}; }
+}
+/* タグに曲名がないとき：「アーティスト名 - 曲名」なら分け、それ以外は拡張子を除いた名前を曲名にする。先頭の曲番号（「01 - 」）は除く */
+function flGuessName(fileName){
+  const base = fileName.normalize("NFC").replace(/\.[A-Za-z0-9]{1,5}$/, "").trim().replace(/^\d{1,3}\s+[-–—]\s+(?=\S)/, "");
+  const m = base.match(/^(.+?)\s+[-–—]\s+(.+)$/);
+  return m ? { artist: m[1].trim(), name: m[2].trim() } : { artist: "", name: base || fileName };
+}
+
+/* ---- 読み込み ---- */
+let flProbeBlind = false; // 再生前の確認に応えないブラウザでは、確認を省いて読み込む（再生できなければ、そのとき外す）
+function flCanPlay(file){
+  if (flProbeBlind) return Promise.resolve(!/^(image|text|application\/(pdf|zip|json))/.test(file.type));
+  return new Promise(res => {
+    const a = document.createElement("audio"), url = URL.createObjectURL(file); // 確認専用。音は出さない
+    const done = ok => { clearTimeout(timer); a.onloadedmetadata = a.onerror = null; a.removeAttribute("src"); a.load(); URL.revokeObjectURL(url); res(ok); };
+    const timer = setTimeout(() => { flProbeBlind = true; done(true); }, 5000);
+    a.onloadedmetadata = () => done(true); a.onerror = () => done(false);
+    a.preload = "metadata"; a.src = url; a.load();
+  });
+}
+async function flLoadFiles(files){
+  if (!files.length) return;
+  const seq = ++flLoadSeq, found = new Array(files.length);
+  let next = 0, count = 0;
+  flShowMsg("ファイルを確認しています…");
+  const worker = async () => {
+    while (next < files.length && seq === flLoadSeq) {
+      const i = next++, f = files[i];
+      if (f.size && await flCanPlay(f)) {
+        const tag = await id3Read(f), guess = tag.name ? { artist: "" } : flGuessName(f.name);
+        found[i] = { uri: f.name + "|" + f.size + "|" + f.lastModified, name: tag.name || guess.name, artist: tag.artist || guess.artist, file: f, fails: 0 };
+      }
+      if (seq === flLoadSeq) flShowMsg("ファイルを確認しています…（" + (++count) + "／" + files.length + "）");
+    }
+  };
+  await Promise.all([worker(), worker(), worker(), worker()]);
+  if (seq !== flLoadSeq) return; // 確認中に選び直された
+  const tracks = found.filter(Boolean), bad = files.length - tracks.length;
+  if (!tracks.length) { flShowMsg("⚠ 再生できる音楽ファイルがありませんでした。別のファイルを選んでください。"); return; }
+  flTracks = tracks; flOrder = []; flPos = -1; flStarted = false;
+  if (audioSource === "file") spNextPending = true;
+  $("fileList").open = false;
+  flRender();
+  flShowMsg(tracks.length + "曲を読み込みました" + (bad ? "（" + bad + "曲は再生できず除外）" : "") + "。「▶ 早押し開始」で流れます");
+}
+
+/* ---- 再生 ---- */
+/* 次の曲を流す。待機・答えの扱いは spPlayNext と同じ。ボタンを押した処理の中で play() まで進める必要があるので、途中で待たない */
+function flPlayNext(restart){
+  spAnswerTrack = null;
+  spNextPending = false;
+  if (S.meta && S.meta.state === "judged") spManualAdvanced = true;
+  if (!flTracks.length) { spNextPending = true; return Promise.resolve(false); }
+  if (restart || flPos + 1 >= flOrder.length) { flOrder = spMakeOrder(flTracks, flLastUri); flPos = -1; }
+  const seq = ++flPlaySeq, order = flOrder, track = order[flPos + 1], a = $("fileAudio");
+  const old = flUrl;
+  flUrl = URL.createObjectURL(track.file);
+  a.src = flUrl;
+  if (old) URL.revokeObjectURL(old);
+  let p;
+  try { p = Promise.resolve(a.play()); } catch (e) { p = Promise.reject(e); }
+  return p.catch(e => {
+    // 鳴り始める前に早押しで止まった場合。曲は用意できていて「再開」で流せるので、流れた曲として扱う
+    if (!(e && e.name === "AbortError") || a.error) throw e;
+  }).then(() => {
+    if (seq !== flPlaySeq) return false; // もっと新しい再生に追い越された
+    track.fails = 0;
+    flNowTrack = track; flLastUri = track.uri;
+    if (audioSource === "file") spAnswerTrack = track;
+    if (flOrder === order) { flPos++; flStarted = true; }
+    flRender(); flShowMsg("");
+    return true;
+  }, e => {
+    if (seq !== flPlaySeq) return false;
+    flNowTrack = null;
+    if (audioSource === "file") spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
+    if (e && e.name === "NotAllowedError") flShowMsg("⚠ ブラウザが再生を止めました。「⏭ 次の曲へ」を押してください。");
+    else if (++track.fails < 2) flShowMsg("⚠ 曲を再生できませんでした。次に流すときにもう一度試します。");
+    else { // 2回続けて失敗した曲は外す（同じ曲で止まり続けないように）
+      flTracks = flTracks.filter(t => t !== track); flOrder = flOrder.filter(t => t !== track);
+      flShowMsg(flTracks.length ? "⚠ 再生できない曲を1曲外しました。次は別の曲を流します。" : "⚠ 再生できる曲がなくなりました。ファイルを選び直してください。");
+    }
+    flRender();
+    return false;
+  });
+}
+function flPause(auto){
+  $("fileAudio").pause();
+  flShowMsg(auto ? "🎧 1位の早押しで曲を止めました" : "⏸ 一時停止しました");
+}
+function flResume(){
+  if (!flNowTrack) return;
+  Promise.resolve($("fileAudio").play()).then(() => flShowMsg("▶ 再開しました"),
+    e => { if (!e || e.name !== "AbortError") flShowMsg("⚠ 曲を再生できませんでした。「⏭ 次の曲へ」を押してください。"); });
+}
+function flRender(){
+  const has = flTracks.length > 0;
+  $("fileInfo").textContent = has ? "🎵 " + flTracks.length + "曲" : "";
+  $("fileList").classList.toggle("hidden", !has);
+  flRenderNames();
+  $("btnFileStart").classList.toggle("hidden", !has);
+  $("btnFileStart").textContent = flStarted ? "🔀 シャッフルし直して最初から" : "▶ 曲だけ先に流す";
+  $("btnFileNext").classList.toggle("hidden", !flStarted);
+  ["btnFilePause", "btnFilePlay"].forEach(id => $(id).classList.toggle("hidden", !flNowTrack));
+  $("fileNow").classList.toggle("hidden", !flNowTrack);
+  $("fileNow").textContent = !flNowTrack ? "" : flShowName ? "♪ " + flNowTrack.name + (flNowTrack.artist ? " ／ " + flNowTrack.artist : "")
+    : "♪ 再生中（タップで曲名を表示）";
+}
+function flRenderNames(){ // 曲名は答えなので、一覧を開いている間だけ画面に置く
+  $("fileNames").innerHTML = $("fileList").open
+    ? flTracks.map(t => "<li>" + esc(t.name) + (t.artist ? "<small>" + esc(t.artist) + "</small>" : "") + "</li>").join("") : "";
+}
+
+/* ================= 音源の切り替え =================
+   待機（spNextPending）・答え（spAnswerTrack）・判定後の手動送り（spManualAdvanced）は音源によらず共通。
+   早押しの進行（hostStart / hostNext / 自動停止 / 部屋を閉じる）は、下の共通の窓口 audio() だけを呼ぶ。
+     ready … 流せる曲があるか　　prime … ボタンを押した処理の中で必要な準備　　playNext … 次の曲を流す
+     started … この音源で再生を始めたか　　canPause / pause … 1位の早押しでの自動停止　　stop … 部屋を閉じるとき */
+const LS_SOURCE = "introdon_source";
+const AUDIO = {
+  spotify: { ready: () => spTracks.length > 0 && spIsConnected(), prime: spActivate, playNext: spPlayNext, started: () => spStarted,
+             canPause: spIsConnected, pause: spotifyPause,
+             stop: () => { spotifyPause(false); spStarted = false; spRenderPlaylist(); } },
+  file:    { ready: () => flTracks.length > 0, prime: () => {}, playNext: flPlayNext, started: () => !!flNowTrack,
+             canPause: () => !$("fileAudio").paused, pause: flPause,
+             stop: () => { flPause(false); flStarted = false; flNowTrack = null; flRender(); } }
+};
+let audioSource = localStorage.getItem(LS_SOURCE) === "file" ? "file" : "spotify";
+const audio = () => AUDIO[audioSource];
+function renderSource(){
+  const file = audioSource === "file";
+  $("btnSrcSpotify").setAttribute("aria-pressed", String(!file));
+  $("btnSrcFile").setAttribute("aria-pressed", String(file));
+  $("spBox").classList.toggle("hidden", file);
+  $("fileBox").classList.toggle("hidden", !file);
+}
+function setSource(name){
+  if (name === audioSource) return;
+  if (audio().started() || (audio().ready() && !spNextPending)) audio().pause(false); // 2つの音源が同時に鳴らないように
+  audioSource = name;
+  localStorage.setItem(LS_SOURCE, name);
+  spNextPending = true; spManualAdvanced = false;
+  renderSource();
+  if (name === "spotify") spAutoLoad();
+}
+
 /* buzzes の変化を見る：受付中（open）に 0件→1件以上 になった瞬間に1回だけ自動停止する */
 function spotifyWatchBuzzes(){
   if (role !== "host") return;
@@ -928,9 +1187,9 @@ function spotifyWatchBuzzes(){
   if (spPrevBuzzCount === null) { spPrevBuzzCount = n; return; } // 初回観測は基準にするだけ（復帰直後の誤発防止）
   const was = spPrevBuzzCount; spPrevBuzzCount = n;
   if (n === 0) spAutoDone = false; // リセットされたら次の問題でまた止められるよう再武装
-  if (!spAutoDone && was === 0 && n >= 1 && S.meta && S.meta.state === "open" && spIsConnected()) {
+  if (!spAutoDone && was === 0 && n >= 1 && S.meta && S.meta.state === "open" && audio().canPause()) {
     spAutoDone = true;
-    spotifyPause(true);
+    audio().pause(true);
   }
 }
 /* Spotify からの戻り（?code=...）を処理：トークン交換して、前の部屋のホスト画面へ自動復帰する */
@@ -1021,7 +1280,7 @@ function enterHost(){
   prevBuzzPids = new Set(); prevState = null;
   spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true;
   attachRoom();
-  spAutoLoad();
+  if (audioSource === "spotify") spAutoLoad();
 }
 function hostRender(){
   const meta = S.meta || { state: "waiting", qnum: 1 };
@@ -1031,7 +1290,7 @@ function hostRender(){
   const st = $("hostState");
   if (meta.state === "open") { st.textContent = "🔔 早押し受付中！"; st.className = "statebox open"; }
   else if (meta.state === "judged") { st.textContent = "判定ずみ"; st.className = "statebox"; }
-  else { st.textContent = "待機中（曲を流してから「早押し開始」を押してください）"; st.className = "statebox"; }
+  else { st.textContent = "待機中（「早押し開始」で曲と受付が始まります）"; st.className = "statebox"; }
   $("btnStart").disabled = meta.state !== "waiting";
   const res = $("hostResult");
   if (meta.state === "judged" && meta.winnerName) {
@@ -1066,20 +1325,20 @@ function hostRender(){
 }
 async function hostStart(){
   spAutoDone = false; // この問題ではまだ自動停止していない
-  const playNext = spNextPending && spTracks.length > 0 && spIsConnected();
+  const playNext = spNextPending && audio().ready();
   if (spNextPending) spAnswerTrack = null; // 前の問題の曲を答えにしない（手動で先に流した曲は残す）
-  if (playNext) spActivate(); // ボタンを押した処理の中で呼ぶ必要がある
+  if (playNext) audio().prime(); // ボタンを押した処理の中で呼ぶ必要がある
   try {
     const opening = roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/winnerId": null, "meta/winnerName": null,
       "meta/answerTitle": null, "meta/answerArtist": null });
-    if (playNext) spPlayNext(false); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
+    if (playNext) audio().playNext(false); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
     await opening;
   } catch (e) {}
 }
 async function hostNext(){
   spAutoDone = false; // 次の問題ではまた自動停止できるようリセット
-  if (spStarted && !spManualAdvanced) spNextPending = true; // この問題で曲を流していたら、正解がなくても次の曲を待機させる（判定後に手動で次を流した場合は除く）
+  if (audio().started() && !spManualAdvanced) spNextPending = true; // この問題で曲を流していたら、正解がなくても次の曲を待機させる（判定後に手動で次を流した場合は除く）
   spManualAdvanced = false;
   try {
     const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
@@ -1118,7 +1377,7 @@ async function hostKick(pid){
 async function hostCloseRoom(){
   try { await roomRef().update({ ...clearPaths(S, ["players", "buzzes", "locked"]), meta: null }); } catch (e) {}
   localStorage.removeItem("introdon_hostroom");
-  if (spStarted) { spotifyPause(false); spStarted = false; spRenderPlaylist(); } // 操作ボタンのない画面で曲が鳴り続けないように
+  if (audio().started()) audio().stop(); // 操作ボタンのない画面で曲が鳴り続けないように
   unlistenAll(); roomCode = null; role = null; show("scr-role");
 }
 
@@ -1348,6 +1607,22 @@ $("btnSpNext").addEventListener("click", () => { spActivate(); spPlayNext(false)
 document.addEventListener("visibilitychange", () => { // Spotifyアプリで再生して戻ってきたら、デバイスを探し直す
   if (!document.hidden && role === "host" && spIsConnected() && spSdkSettled && !spSdkId && !spDeviceId) spRefreshDevices();
 });
+/* 音源の切り替えとファイル再生のボタン */
+$("btnSrcSpotify").addEventListener("click", () => setSource("spotify"));
+$("btnSrcFile").addEventListener("click", () => setSource("file"));
+$("fileInput").addEventListener("change", e => {
+  const files = [...e.target.files];
+  e.target.value = ""; // 同じファイルをもう一度選べるようにする
+  flLoadFiles(files);
+});
+$("fileList").addEventListener("toggle", flRenderNames);
+$("btnFileStart").addEventListener("click", () => flPlayNext(true));
+$("btnFileNext").addEventListener("click", () => flPlayNext(false));
+$("btnFilePause").addEventListener("click", () => flPause(false));
+$("btnFilePlay").addEventListener("click", flResume);
+$("fileNow").addEventListener("click", () => { flShowName = !flShowName; flRender(); });
+renderSource();
+if (audioSource === "file") flShowMsg("前回選んだ曲は残っていません。音楽ファイルを選び直してください。");
 $("btnSpDisconnect").addEventListener("click", spotifyDisconnect);
 spotifyRender();
 spotifyHandleReturn();

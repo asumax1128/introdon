@@ -606,6 +606,7 @@
           <div class="hp-btns"><span class="ok">大正解<small>3点</small></span><span class="title">曲のみ正解<small>2点</small></span><span class="artist">アーティストのみ正解<small>1点</small></span><span class="ng">不正解<small>0点</small></span></div>
           <p>押したあとの動きは、上の「判定と得点」のとおりです。カウントが0になっても、自動では移りません。</p></li>
         <li><b>次の問題へ進む</b><p><kbd>次の問題へ</kbd>を押すと受付がリセットされます。正解したあとは次の曲が待機しているので、そのまま<kbd>早押し開始</kbd>を押せば次の問題が始まります。</p></li>
+        <li><b>最後に結果発表</b><p>最後に<kbd>🏆 結果発表</kbd>を押すと、全員の画面に優勝者と順位表が出ます。</p></li>
       </ol>
     </div>
     <div class="hp-role player">
@@ -2251,8 +2252,10 @@ async function hostNext(){
 }
 /* 結果発表。状態を "result" に移すだけで、得点は meta/scores をそのまま使う。曲を止め、次の曲の待機も解く（戻るときに待機し直す） */
 let finalAt = 0;                                 // 結果発表に入った時刻（「結果発表」の二度押しが、入れ替わりに出るボタンに当たらないように）
+let finalFromState = null; // 結果発表に入る直前の状態（判定後から入ったときだけ、戻るときに問題番号を進める）
 async function hostFinal(){
   if (!S.meta || atResult()) return;
+  finalFromState = S.meta.state;
   finalAt = Date.now();
   const was = audio().playing();
   hostTouched(false); spPlaySeq++;               // 流し始める途中や、自動再開の待ちも取り消す
@@ -2266,14 +2269,16 @@ async function hostFinal(){
   }).catch(() => {});
   try { await writing; } catch (e) { spNextPending = true; }
 }
-async function hostFinalBack(){ // 問題番号と得点はそのままで、待機中に戻す
+async function hostFinalBack(){ // 得点はそのままで、待機中に戻す。問題番号は、判定後から結果発表に入ったときだけ1つ進める
   if (!atResult()) return;
   spAutoDone = false; clearAutoStop(); spManualAdvanced = false; spNextPending = true;
-  judgedQnum = null;                             // 同じ問題番号をもう一度使うので、判定できるように戻す
+  judgedQnum = null;                             // 判定できるように戻す
+  const adv = finalFromState === "judged" ? { "meta/qnum": (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1 } : {};
+  finalFromState = null;
   try {
     await roomRef().update({
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "waiting", "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null });
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, ...adv });
   } catch (e) {}
 }
 let judgedQnum = null; // 正解を処理して終わりにした問題番号（部屋に入るたびに enterHost で消す）

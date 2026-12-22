@@ -336,18 +336,25 @@
   body[data-stage="won"] .buzz, body[data-stage="lost"] .buzz { width: 190px; height: 190px; font-size: 26px; opacity: .5; }
   #confetti { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 5; }
 
-  /* 結果発表（state = "result"）：優勝者と順位表。ホストは順位表と2つのボタンだけにする */
+  /* 結果発表（state = "result"）：3位→2位→1位と1つずつ大きく出し、出た順位は下に小さく残す。最後（.all）に順位表を出す */
   .champ { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; padding: 20px 14px; border-radius: 16px; color: var(--gold-ink); background: linear-gradient(180deg, #ffd666, var(--gold)); box-shadow: 0 0 44px rgba(255,201,64,.35); text-align: center; font-weight: 900; line-height: 1.25; }
   .champ:not(.hidden) { animation: hit .45s cubic-bezier(.2,1.6,.4,1); }
   .champ p, .champ ul { width: 100%; margin: 0; padding: 0; list-style: none; } .champ li { overflow: hidden; } .champ .more { align-self: center; font-size: .65em; }
   .champ .fl { font-size: 22px; } .champ .fn { font-size: 40px; } .champ .fp { font-size: 24px; } .champ .fp b { font-family: var(--num); font-size: 1.7em; line-height: 1.1; }
   .champ .fn.n2 { font-size: 32px; } .champ .fn.n3 { font-size: 26px; } .champ .fn.n4 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1em; font-size: 20px; }
   .champ .fr { font-size: 34px; } .champ .fr b { font-family: var(--num); font-size: 96px; line-height: 1.05; }
+  .champ.p2 { background: linear-gradient(180deg, #f1f3fb, #b9bfd2); box-shadow: 0 0 44px rgba(200,208,235,.3); } .champ.p3 { background: linear-gradient(180deg, #f0b98c, #c9824c); box-shadow: 0 0 44px rgba(214,140,84,.32); }
+  .podium { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; } .podium:empty { display: none; }
+  .podium li { display: flex; align-items: center; gap: .6em; min-width: 0; padding: .4em .8em; border-radius: .6em; background: var(--panel2); border-left: .35em solid var(--pc); font-size: 18px; font-weight: 800; line-height: 1.35; } .podium .p2 { --pc: #c9cfe2; } .podium .p3 { --pc: #d9935d; }
+  .podium .pr { flex: none; color: var(--pc); font-weight: 900; } .podium .pn { flex: 1; min-width: 0; overflow: hidden; } .podium .pp { flex: none; }
+  #hostFinal:not(.all) h3, #hostFinal:not(.all) #hostFinalList, #plFinal:not(.all) > h3, #plFinal:not(.all) #plFinalList, #plFinal:not(.all) .mine, #plFinal.all #plChamp { display: none; }
+  #hostFinal:not(.all) .champ, #plFinal:not(.all) .champ { min-height: 230px; }
   .champ.none { color: var(--ivory); background: var(--panel2); box-shadow: none; } .champ.none .fl { color: var(--gold); }
   #scr-host.final { display: block; max-width: 760px; } #scr-host.final > :not(#hostFinal) { display: none; }
   #hostFinal h3, #plFinal h3 { margin: 20px 0 8px; font-size: 18px; } #hostFinalMsg:empty { display: none; }
   #hostFinalList, #plFinalList { display: grid; gap: 6px; font-size: 18px; } #hostFinalList li, #plFinalList li { min-height: 44px; }
   .finalctl { position: sticky; bottom: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; padding: 12px 0 calc(14px + env(safe-area-inset-bottom)); background: var(--floor); } .finalctl .bigbtn { margin: 0; min-height: 76px; }
+  .finalctl #btnFinalNext { grid-column: 1 / -1; font-size: 24px; } .finalctl #btnFinalNext:not(.hidden) ~ .bigbtn { min-height: 60px; font-size: 16px; } .finalctl #btnFinalNext:not(.hidden) ~ .host { background: var(--panel2); color: var(--ivory); box-shadow: 0 5px 0 rgba(0,0,0,.55); }
   body[data-stage="result"], body[data-stage="champ"] { --light: #ffd666; --light-on: .6; }
   #plFinal { order: 1; } #scr-player.final .buzzwrap, #scr-player.final #plScore, #scr-player.final #plScoreBox { display: none; }
   #scr-player.final #btnLeave { margin-top: 18px; }
@@ -448,18 +455,19 @@
   body[data-stage="open"] #scQnum { font-size: calc(var(--u) * 7); }
   body[data-stage="open"] #scState { width: 100%; font-size: calc(var(--u) * 8.4); padding: .4em .1em; border-radius: calc(var(--u) * 1.6); box-shadow: 0 0 calc(var(--u) * 6) rgba(255,61,46,.45); animation: hit .35s cubic-bezier(.2,1.5,.4,1); }
   body[data-stage="closed"] .sc-score { display: none; }
-  /* 結果発表：はじめの数秒は優勝者だけを画面いっぱいに出し（data-reveal）、続いて TOP10 を並べる */
+  /* 結果発表：順位を1つずつ発表している間（data-reveal）は画面いっぱいに使い、最後に TOP10 を並べる */
   body[data-stage="result"] #scQnum, body[data-stage="result"] #scList { display: none; }
   body[data-stage="result"] #scState { background: var(--gold); color: var(--gold-ink); }
   #scFinal { flex: 1 1 0; min-height: 0; overflow: hidden; padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: calc(var(--u) * 1.6); }
   #scFinal .fl { font-size: calc(var(--u) * 5); } #scFinal .fn { font-size: calc(var(--u) * 11); } #scFinal .fp { font-size: calc(var(--u) * 6); }
   #scFinal .fn.n2 { font-size: calc(var(--u) * 8); } #scFinal .fn.n3 { font-size: calc(var(--u) * 6); } #scFinal .fn.n4 { font-size: calc(var(--u) * 4.4); } #scFinal .f0 { font-size: calc(var(--u) * 4); }
   @media (min-aspect-ratio: 1001/1000) { body[data-stage="result"] #scr-screen { grid-template-columns: minmax(0, 1fr) auto 34vw; } }
-  body[data-reveal] #scr-screen .sc-score, body[data-reveal] #scr-screen .sc-room { display: none; }
-  body[data-reveal][data-stage="result"] #scr-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top" "main" "foot"; }
-  body[data-reveal] #scr-screen .sc-top { justify-content: center; align-items: center; padding-top: calc(var(--u) * 3.4); } body[data-reveal] #scr-screen #scState { font-size: calc(var(--u) * 5); } body[data-reveal] #scr-screen #scSp { display: none; } body[data-reveal] #scr-screen #btnScreenLeave { grid-area: foot; justify-self: center; }
-  body[data-reveal] #scFinal .fl { font-size: calc(var(--u) * 7.5); } body[data-reveal] #scFinal .fn:not(.n2):not(.n3):not(.n4) { font-size: calc(var(--u) * 17); } body[data-reveal] #scFinal .fp { font-size: calc(var(--u) * 9); }
-  body[data-reveal] #scFinal .fn.n2 { font-size: calc(var(--u) * 12); } body[data-reveal] #scFinal .fn.n3 { font-size: calc(var(--u) * 9); } body[data-reveal] #scFinal .fn.n4 { font-size: calc(var(--u) * 6); }
+  body[data-reveal] #scr-screen .sc-score { display: none; }
+  @media (min-aspect-ratio: 1001/1000) { body[data-reveal][data-stage="result"] #scr-screen { grid-template-areas: "top room room" "main main main" "foot foot foot"; } #scPodium { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); } }
+  #scPodium { margin: 0; gap: calc(var(--u) * 1); } #scPodium li { font-size: calc(var(--u) * 3); }
+  body[data-reveal] #scFinal .fl { font-size: calc(var(--u) * 5.5); } body[data-reveal] #scFinal .fn { font-size: calc(var(--u) * 12); } body[data-reveal] #scFinal .fp { font-size: calc(var(--u) * 5.5); }
+  body[data-reveal] #scFinal .fn.n2 { font-size: calc(var(--u) * 7); } body[data-reveal] #scFinal .fn.n3 { font-size: calc(var(--u) * 5); } body[data-reveal] #scFinal .fn.n4 { font-size: calc(var(--u) * 3.6); }
+  body[data-reveal] #scFinal.none .fl { font-size: calc(var(--u) * 9); }
   /* 正解：答えは画面の幅いっぱいに出し、その下に順位と TOP10（2列）を並べる */
   @media (min-aspect-ratio: 1001/1000) {
     body[data-stage="correct"] #scr-screen { grid-template-columns: minmax(0, 1fr) calc(27vw - var(--u) * 2) 27vw; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top room room" "res res res" "list score score" "foot foot foot"; }
@@ -606,7 +614,7 @@
           <div class="hp-btns"><span class="ok">大正解<small>3点</small></span><span class="title">曲のみ正解<small>2点</small></span><span class="artist">アーティストのみ正解<small>1点</small></span><span class="ng">不正解<small>0点</small></span></div>
           <p>押したあとの動きは、上の「判定と得点」のとおりです。カウントが0になっても、自動では移りません。</p></li>
         <li><b>次の問題へ進む</b><p><kbd>次の問題へ</kbd>を押すと受付がリセットされます。正解したあとは次の曲が待機しているので、そのまま<kbd>早押し開始</kbd>を押せば次の問題が始まります。</p></li>
-        <li><b>最後に結果発表</b><p>最後に<kbd>🏆 結果発表</kbd>を押すと、全員の画面に優勝者と順位表が出ます。</p></li>
+        <li><b>最後に結果発表</b><p>最後に<kbd>🏆 結果発表</kbd>を押し、続けて<kbd>3位を発表する</kbd>などのボタンを押すと、3位から順に全員の画面へ発表されます。</p></li>
       </ol>
     </div>
     <div class="hp-role player">
@@ -712,6 +720,7 @@
     <div id="scTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div><div class="who"><p id="scTurnLabel">🎤 回答中</p><p id="scTurnName" data-fit></p></div></div>
     <p id="scArtistGot" class="gotline hidden" data-fit></p>
     <div id="scFinal" class="champ hidden"></div>
+    <ol id="scPodium" class="podium"></ol>
     <ol id="scList" class="buzzlist"></ol>
   </div>
   <div class="sc-score"><h3>🏆 TOP10</h3><ol id="scTop" class="scores"></ol></div>
@@ -800,10 +809,12 @@
   <button id="btnCloseRoom" class="bigbtn danger">部屋を閉じる（全データを削除）</button>
   <div id="hostFinal" class="hidden">
     <div id="hostChamp" class="champ"></div>
+    <ol id="hostPodium" class="podium"></ol>
     <p id="hostFinalMsg" class="msg"></p>
     <h3>順位表</h3>
     <ol id="hostFinalList" class="scores"></ol>
     <div class="finalctl">
+      <button id="btnFinalNext" class="bigbtn host hidden"></button>
       <button id="btnFinalBack" class="bigbtn host">ゲームに戻る</button>
       <button id="btnFinalClose" class="bigbtn sub">部屋を閉じる<small>（全データを削除）</small></button>
     </div>
@@ -820,7 +831,9 @@
   <div class="buzzwrap"><span id="buzzRing" class="ring" aria-hidden="true"></span><button id="buzzBtn" class="buzz" disabled>早押し！</button></div>
   <div id="plResult" class="result hidden"></div>
   <div id="plFinal" class="hidden">
-    <div class="champ"><p id="plFinalLabel" class="fl"></p><p id="plFinalRank" class="fr"></p><p id="plFinalPoint" class="fp"></p></div>
+    <div id="plChamp" class="champ"></div>
+    <ol id="plPodium" class="podium"></ol>
+    <div class="champ mine"><p id="plFinalLabel" class="fl"></p><p id="plFinalRank" class="fr"></p><p id="plFinalPoint" class="fp"></p></div>
     <h3>順位表</h3>
     <ol id="plFinalList" class="scores"></ol>
   </div>
@@ -833,6 +846,7 @@
 /* ===== イントロドン早押し（早押し判定専用） =====
    データ: games/introdon/rooms/{CODE}/
      meta   : { state: "waiting"|"open"|"judged"|"result"（結果発表）, qnum, winnerId, winnerName, hostId, createdAt,
+                reveal（結果発表の進み具合。0 = 待機／3・2・1 = その順位まで発表／9 = 全員の順位）,
                 answerTitle, answerArtist }  ← 答え。正解の確定と同時に載せ、次の問題・早押し開始で消す
      players/{playerId} : { name, joinedAt }
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
@@ -2041,12 +2055,30 @@ function renderScores(id, max){
 }
 const atResult = () => !!S.meta && S.meta.state === "result"; // 結果発表の間
 function champions(){ return scoreRows().filter(x => x.pt && x.rank === 1); } // 優勝者。同点なら全員、だれにも得点がなければ空
-function renderChamp(id){
-  const el = $(id), win = atResult() ? champions() : [], n = win.length, more = n > 8 ? n - 7 : 0;
-  el.classList.toggle("none", !n);
-  el.innerHTML = !atResult() ? "" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">まだ得点が入っていません</p>"
-    : "<p class=\"fl\">🏆 優勝</p><ul class=\"fn n" + Math.min(n, 4) + "\">" + win.slice(0, more ? 7 : 8).map(x => "<li data-fit=\"name\">" + esc(x.name) + " さん</li>").join("") + (more ? "<li class=\"more\">ほか" + more + "人</li>" : "") +
+/* いまの発表の段階（meta/reveal）。だれにも得点がなければ、発表するものがないので最初から 9（全員の順位）。結果発表の外では null */
+const REVEAL_ALL = 9;
+function finalStep(){ return !atResult() ? null : champions().length ? S.meta.reveal || 0 : REVEAL_ALL; }
+/* 次に発表する段階。得点のある人がいる順位だけを 3位→2位→1位 とたどる（同点で欠けた順位は飛ばす）。もうなければ null */
+function nextStep(){
+  const now = finalStep();
+  if (now === null || now === REVEAL_ALL) return null;
+  return [3, 2, 1].find(n => (!now || n < now) && scoreRows().some(x => x.pt && x.rank === n)) || REVEAL_ALL;
+}
+function renderChamp(id, podId){ // 発表中の順位を大きく（id）、発表ずみの順位を小さく（podId）出す
+  const el = $(id), step = finalStep(), rank = step === REVEAL_ALL ? 1 : step, rows = step === null ? [] : scoreRows().filter(x => x.pt);
+  const win = rows.filter(x => x.rank === rank), n = win.length, more = n > 8 ? n - 7 : 0;
+  el.classList.toggle("none", !n); el.classList.toggle("p2", rank === 2); el.classList.toggle("p3", rank === 3);
+  el.innerHTML = step === null ? "" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (rows.length ? "これから順位を発表します" : "まだ得点が入っていません") + "</p>"
+    : "<p class=\"fl\">" + (step === REVEAL_ALL ? "🏆 優勝" : ["", "🏆 1位・優勝", "🥈 2位", "🥉 3位"][rank]) + "</p><ul class=\"fn n" + Math.min(n, 4) + "\">" + win.slice(0, more ? 7 : 8).map(x => "<li data-fit=\"name\">" + esc(x.name) + " さん</li>").join("") + (more ? "<li class=\"more\">ほか" + more + "人</li>" : "") +
       "</ul><p class=\"fp\"><b>" + win[0].pt + "</b>点</p>";
+  $(podId).innerHTML = !step || step === REVEAL_ALL ? "" : [2, 3].filter(k => k > step).map(k => {
+    const xs = rows.filter(x => x.rank === k), rest = xs.length > 4 ? xs.length - 3 : 0;
+    return !xs.length ? "" : "<li class=\"p" + k + "\"><span class=\"pr\">" + k + "位</span><span class=\"pn\" data-fit=\"name\">" + xs.slice(0, rest ? 3 : 4).map(x => esc(x.name) + " さん").join("・") + (rest ? " ほか" + rest + "人" : "") + "</span><span class=\"pp\">" + xs[0].pt + "点</span></li>";
+  }).join("");
+  if (el.dataset.step !== String(step)) { // 次の順位に進んだときだけ、登場の動きをやり直す
+    el.dataset.step = String(step);
+    el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
+  }
 }
 const scoreTag = pid => "<span class=\"bpt\">" + scoreOf(pid) + "点</span>";
 /* アーティストだけ正解された問題で、その内容を出す（曲名はまだ出さない） */
@@ -2208,7 +2240,14 @@ function hostRender(){
   renderArtist("hostArtist"); renderScores("hostScores");
   const fin = meta.state === "result";
   $("scr-host").classList.toggle("final", fin); $("hostFinal").classList.toggle("hidden", !fin);
-  if (fin) { renderChamp("hostChamp"); renderScores("hostFinalList"); }
+  if (fin) {
+    const all = finalStep() === REVEAL_ALL, next = nextStep();
+    $("hostFinal").classList.toggle("all", all);
+    renderChamp("hostChamp", "hostPodium");
+    if (all) renderScores("hostFinalList"); else $("hostFinalList").innerHTML = "";
+    $("btnFinalNext").classList.toggle("hidden", !next);
+    $("btnFinalNext").textContent = !next ? "" : next === REVEAL_ALL ? "全員の順位を見る" : next + "位を発表する";
+  }
   // 参加者
   $("playerList").innerHTML = Object.keys(players).map(pid =>
     "<li><span class=\"pname\">" + esc(players[pid].name) + "</span>" +
@@ -2250,18 +2289,16 @@ async function hostNext(){
     });
   } catch (e) {}
 }
-/* 結果発表。状態を "result" に移すだけで、得点は meta/scores をそのまま使う。曲を止め、次の曲の待機も解く（戻るときに待機し直す） */
-let finalAt = 0;                                 // 結果発表に入った時刻（「結果発表」の二度押しが、入れ替わりに出るボタンに当たらないように）
-let finalFromState = null; // 結果発表に入る直前の状態（判定後から入ったときだけ、戻るときに問題番号を進める）
+/* 結果発表。状態を "result" に、発表の段階（meta/reveal）を 0 に移すだけで、得点は meta/scores をそのまま使う。曲を止め、次の曲の待機も解く（戻るときに待機し直す） */
+let finalAt = 0;                                 // 結果発表に入った、または順位を1つ進めた時刻（二度押しで2つ進んだり、入れ替わりに出るボタンに当たったりしないように）
 async function hostFinal(){
   if (!S.meta || atResult()) return;
-  finalFromState = S.meta.state;
   finalAt = Date.now();
   const was = audio().playing();
   hostTouched(false); spPlaySeq++;               // 流し始める途中や、自動再開の待ちも取り消す
   spNextPending = false;
   $("hostFinalMsg").textContent = "";
-  const writing = roomRef().child("meta").update({ state: "result", turn: null });
+  const writing = roomRef().child("meta").update({ state: "result", reveal: 0, turn: null });
   if (audio().canPause()) Promise.resolve(audio().pause(false)).then(ok => { // アプリの外で流している曲も止める
     if (ok) return;
     if (was) { if (atResult()) $("hostFinalMsg").textContent = "⚠ 曲を止められませんでした。「ゲームに戻る」を押してから、一時停止してください。"; }
@@ -2269,16 +2306,22 @@ async function hostFinal(){
   }).catch(() => {});
   try { await writing; } catch (e) { spNextPending = true; }
 }
+async function hostFinalNext(){ // 次の順位を発表する
+  const next = nextStep();
+  if (!next) return;
+  finalAt = Date.now();
+  try { await roomRef().child("meta").update({ reveal: next }); } catch (e) {}
+}
 async function hostFinalBack(){ // 得点はそのままで、待機中に戻す。問題番号は、判定後から結果発表に入ったときだけ1つ進める
   if (!atResult()) return;
   spAutoDone = false; clearAutoStop(); spManualAdvanced = false; spNextPending = true;
   judgedQnum = null;                             // 判定できるように戻す
-  const adv = finalFromState === "judged" ? { "meta/qnum": (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1 } : {};
-  finalFromState = null;
+  const adv = S.meta.winnerId ? // 正解者が残っている＝判定後から入った（ホストが再読み込みしても分かる）
+    { "meta/qnum": (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1 } : {};
   try {
     await roomRef().update({
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "waiting", "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, ...adv });
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, "meta/reveal": null, ...adv });
   } catch (e) {}
 }
 let judgedQnum = null; // 正解を処理して終わりにした問題番号（部屋に入るたびに enterHost で消す）
@@ -2406,13 +2449,17 @@ function playerRender(){
   btn.classList.remove("ready");
   if (fin) {
     btn.disabled = true;
-    st.textContent = "🏆 結果発表！おつかれさまでした"; st.className = "statebox";
+    const all = finalStep() === REVEAL_ALL;
+    st.textContent = all ? "🏆 結果発表！おつかれさまでした" : "🏆 結果発表！"; st.className = "statebox";
     res.textContent = ""; res.classList.add("hidden");
+    $("plFinal").classList.toggle("all", all);
+    renderChamp("plChamp", "plPodium");
+    if (!all) { ["plFinalLabel", "plFinalRank", "plFinalPoint", "plFinalList"].forEach(id => { $(id).textContent = ""; }); return; } // 自分の順位は最後に出す
     const me = scoreRows().find(x => x.pid === myPid), pt = scoreOf(myPid), win = !!me && !!pt && me.rank === 1;
     $("plFinalLabel").textContent = win ? "🏆 優勝おめでとう！" : "あなたの順位";
     $("plFinalRank").innerHTML = me && pt ? "<b>" + me.rank + "</b>位" : "<b>–</b>"; // 0点は、順位表と同じく順位を付けない
     $("plFinalPoint").innerHTML = "<b>" + pt + "</b>点";
-    $("plFinal").firstElementChild.classList.toggle("none", !win);
+    $("plFinalLabel").parentNode.classList.toggle("none", !win);
     renderScores("plFinalList");
     return;
   }
@@ -2483,7 +2530,7 @@ function screenRender(){
   $("scCount").textContent = "参加者 " + Object.keys(S.players || {}).length + "人";
   $("scQnum").textContent = meta ? "第" + (meta.qnum || 1) + "問" : "";
   $("scState").textContent = !meta ? "部屋が閉じられました" : judged ? "判定ずみ" : meta.state === "open" ? "早押し受付中！" : meta.state === "result" ? "🏆 結果発表" : "待機中";
-  $("scFinal").classList.toggle("hidden", !atResult()); renderChamp("scFinal");
+  $("scFinal").classList.toggle("hidden", !atResult()); renderChamp("scFinal", "scPodium");
   // 答えは正解が確定してからだけ出す。それ以外では文字ごと消す
   const title = judged && meta.answerTitle ? meta.answerTitle : "";
   $("scWinner").textContent = judged ? "🎉 " + (meta.winnerName || "") + " さん正解！" : "";
@@ -2576,6 +2623,7 @@ $("btnStart").addEventListener("click", hostStart);
 $("btnNext").addEventListener("click", hostNext);
 $("btnCloseRoom").addEventListener("click", hostCloseRoom);
 $("btnFinal").addEventListener("click", hostFinal);
+$("btnFinalNext").addEventListener("click", () => { if (Date.now() - finalAt > 700) hostFinalNext(); });
 $("btnFinalBack").addEventListener("click", () => { if (Date.now() - finalAt > 700) hostFinalBack(); });
 $("btnFinalClose").addEventListener("click", () => { if (Date.now() - finalAt > 700) hostCloseRoom(); });
 $("btnLeave").addEventListener("click", leaveRoom);
@@ -2675,7 +2723,7 @@ openRoomLink();
    ここで何か失敗しても早押しに影響しないよう、すべて try の中で動かす。データの書き込みは一切しない。 */
 (() => {
   const body = document.body, calm = window.matchMedia("(prefers-reduced-motion: reduce)");
-  let prev = "idle", seen = null, revealTimer = 0; // seen：直前に見た部屋の状態。開き直しや途中からの入室では紙吹雪を出さないため
+  let prev = "idle", seen = null, seenStep = null; // seen：直前に見た部屋の状態。開き直しや途中からの入室では紙吹雪を出さないため
   const enteredAt = new Map(); // pid → 順位表に現れた時刻（表が作り直されても登場の動きを最初からやり直さないため）
 
   function stageOf(scr){
@@ -2685,7 +2733,7 @@ openRoomLink();
     if (scr !== "scr-player" && scr !== "scr-screen") return "idle";
     if (!meta) return "closed";
     if (scr === "scr-screen") return st === "judged" ? "correct" : st === "open" ? (currentAnswerer() ? "answer" : "open") : "waiting";
-    if (st === "result") return champions().some(x => x.pid === myPid) ? "champ" : "result";
+    if (st === "result") return [1, REVEAL_ALL].includes(finalStep()) && champions().some(x => x.pid === myPid) ? "champ" : "result";
     if (st === "judged") return meta.winnerId === myPid ? "won" : "lost";
     if (gotArtist(myPid) && st === "open") return "scored";
     if ((S.locked || {})[myPid]) return "locked";
@@ -2715,19 +2763,16 @@ openRoomLink();
       if (scr === "scr-screen") dressList($("scList"));
       // 紙吹雪は、受付中から正解に変わった瞬間だけ（ホスト・スクリーン・正解した本人）
       const st = stage === "idle" ? null : S.meta ? S.meta.state : seen;
-      if (st !== "result" && body.dataset.reveal) { clearTimeout(revealTimer); delete body.dataset.reveal; }
+      const step = st === "result" ? finalStep() : null;
+      if (step !== null && step !== REVEAL_ALL) body.dataset.reveal = "1"; else delete body.dataset.reveal;
       if (st && seen && (st === "result") !== (seen === "result")) window.scrollTo(0, 0); // 画面が丸ごと替わるので先頭から見せる
-      if (st === "result" && seen && seen !== "result") { // 結果発表に変わった瞬間（ホスト・スクリーン・優勝者）
+      if (step === 1 && seen === "result" && seenStep !== 1) { // 1位が発表された瞬間（ホスト・スクリーン・優勝者）
         if ($("confetti")) $("confetti").remove();
-        if (champions().length && (scr !== "scr-player" || stage === "champ")) confetti();
-        if (champions().length && scr === "scr-screen") {
-          body.dataset.reveal = "1"; clearTimeout(revealTimer);
-          revealTimer = setTimeout(() => { delete body.dataset.reveal; fitAll(); }, 4500);
-        }
+        if (scr !== "scr-player" || stage === "champ") confetti();
       }
       else if ((stage === "won" || stage === "correct") && ["open", "answer", "turn", "buzzed"].includes(prev)) confetti();
       else if (stage !== prev && $("confetti")) $("confetti").remove(); // 次の状態に持ち越さない
-      prev = stage; seen = st;
+      prev = stage; seen = st; seenStep = step;
       fitAll();
     } catch (e) {}
   }

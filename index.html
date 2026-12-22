@@ -104,6 +104,11 @@
   /* ホスト画面 */
   .codebox { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: var(--panel); border-radius: 14px; padding: 8px 16px; font-size: 15px; font-weight: 700; color: var(--dim); margin-bottom: 14px; }
   .codebox span { font-family: var(--num); font-size: 46px; line-height: 1.15; font-weight: 800; letter-spacing: .14em; margin-right: -.14em; color: var(--gold); }
+  /* 入室用QR：白地と周囲の余白はSVGの中に持つ（読み取りに必要なので、上に何も重ねない） */
+  .qr svg { display: block; width: 100%; height: auto; border-radius: 6px; } .qr:empty { display: none; }
+  .codebox { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; gap: 0 10px; padding: 10px 10px 10px 16px; }
+  .codebox > span { grid-column: 1; align-self: start; } #hostQr { grid-column: 2; grid-row: 1 / 3; width: clamp(108px, 36vw, 150px); }
+  @media (max-width: 359px) { .codebox span { font-size: 38px; } }
   .hctl { display: grid; grid-template-columns: 11fr 9fr; gap: 10px; margin-bottom: 18px; }
   .hctl .bigbtn { margin: 0; min-height: 66px; padding: 8px 4px; }
   body[data-stage="correct"] #btnNext { background: var(--gold); color: var(--gold-ink); box-shadow: 0 5px 0 #96690a; }
@@ -208,6 +213,7 @@
                 grid-template-areas: "stage code" "stage sp" "players sp" "players close"; }
     .codebox { grid-area: code; display: block; text-align: center; padding: 10px 12px 14px; font-size: 18px; margin: 0 0 16px; }
     .codebox span { display: block; font-size: 82px; line-height: 1.05; }
+    #hostQr { width: 190px; margin: 8px auto 0; }
     .h-stage { grid-area: stage; } .h-audio { grid-area: sp; align-self: start; } .srcsel { margin-top: 0; } .h-players { grid-area: players; margin: 26px 0 0; }
     #btnCloseRoom { grid-area: close; }
     #scr-host .hrow { font-size: 22px; } #scr-host .hrow span:first-child { font-size: 40px; line-height: 1.2; }
@@ -238,6 +244,7 @@
   .sc-room { grid-area: room; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 1.2vw; line-height: 1.1; font-weight: 700; color: var(--onlight); }
   .sc-label { font-size: clamp(14px, 1.7vw, 36px); align-self: end; } #scCount { font-size: clamp(14px, 1.9vw, 40px); grid-column: 1; align-self: start; }
   #scCode { grid-column: 2; grid-row: 1 / 3; font-family: var(--num); font-weight: 800; font-size: clamp(34px, 5.6vw, 120px); letter-spacing: .1em; margin-right: -.1em; color: var(--gold); }
+  #scQr { grid-column: 3; grid-row: 1 / 3; width: clamp(104px, 9vw, 230px); }
   .sc-main { grid-area: main; min-width: 0; }
   #scResult { text-align: center; background: var(--gold); color: var(--gold-ink); border-radius: 1.4vw; padding: 1.8vw 2vw; margin-bottom: 1.6vw; animation: hit .45s cubic-bezier(.2,1.6,.4,1); }
   #scResult p { margin: 0; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
@@ -255,21 +262,25 @@
   #btnScreenLeave { grid-area: leave; justify-self: center; width: auto; margin: 4px 0 0; padding: 6px 18px; min-height: 44px; font-size: 14px; background: transparent; box-shadow: none; color: var(--onlight); }
   /* 待機中は、参加しやすいよう部屋コードを主役にする */
   body[data-stage="waiting"] #scr-screen { grid-template-areas: "top top" "room room" "main main" "leave leave"; }
-  body[data-stage="waiting"] .sc-room { display: block; text-align: center; padding: 4vh 0; }
-  body[data-stage="waiting"] .sc-room span { display: block; }
+  body[data-stage="waiting"] .sc-room { grid-template-columns: auto auto; grid-template-rows: 1fr auto auto 1fr; justify-content: center; column-gap: 4vw; text-align: center; padding: 3vh 0; }
+  body[data-stage="waiting"] .sc-label { grid-area: 1 / 1; } body[data-stage="waiting"] #scCount { grid-area: 4 / 1; }
+  body[data-stage="waiting"] #scQr { grid-area: 1 / 2 / 5 / 3; width: min(27vw, 58vh); }
   body[data-stage="waiting"] .sc-label, body[data-stage="waiting"] #scCount { font-size: clamp(20px, 3.2vw, 72px); }
-  body[data-stage="waiting"] #scCode { font-size: clamp(72px, 20vw, 420px); justify-self: auto; }
+  body[data-stage="waiting"] #scCode { grid-area: 2 / 1 / 4 / 2; font-size: clamp(72px, 17vw, 360px); justify-self: auto; }
   /* 受付中でまだ誰も押していない間は、合図を画面いっぱいに出す */
   body[data-stage="open"] #scr-screen { grid-template-columns: minmax(0, 1fr); grid-template-areas: "room" "top" "main" "leave"; }
   body[data-stage="open"] .sc-room { justify-content: end; }
   body[data-stage="open"] .sc-top { display: block; text-align: center; padding: 5vh 0; }
   body[data-stage="open"] .sc-top span { display: block; }
   body[data-stage="open"] #scState { font-size: clamp(34px, 9.6vw, 210px); padding: .25em .1em; margin-top: .12em; animation: hit .35s cubic-bezier(.2,1.5,.4,1); }
+  /* QRの分だけ順位が下がらないよう、右上の空いている所へ持ち上げる（待機中は大きく出すのでそのまま） */
+  @media (min-width: 600px) { body:not([data-stage="waiting"]) #scQr { margin-top: -30px; } }
   @media (min-width: 700px) { #scList { grid-template-columns: 1fr 1fr; } }
   @media (max-width: 599px) {
     #scr-screen { grid-template-columns: minmax(0, 1fr); grid-template-areas: "room" "top" "main" "leave"; gap: 12px; padding: 14px 16px 24px; }
     body[data-stage="waiting"] #scr-screen { grid-template-areas: "top" "room" "main" "leave"; }
     .sc-room { justify-content: space-between; } #scCode { justify-self: end; } #scList { gap: 8px; } #scList li { padding: 9px 12px; }
+    body[data-stage="waiting"] .sc-room { grid-template-columns: auto; grid-template-rows: none; } body[data-stage="waiting"] #scQr { grid-area: auto; justify-self: center; width: 200px; margin-top: 10px; }
     #scResult { padding: 16px 12px; border-radius: 14px; margin-bottom: 14px; }
   }
   /* 横向きのスマホ：ボタンを画面に収める */
@@ -382,7 +393,7 @@
 <!-- スクリーン表示（読み取り専用） -->
 <section id="scr-screen" class="scr hidden">
   <div class="sc-top"><span id="scQnum">第1問</span><span id="scState">待機中</span></div>
-  <div class="sc-room"><span class="sc-label">部屋コード</span><span id="scCode">----</span><span id="scCount">参加者 0人</span></div>
+  <div class="sc-room"><span class="sc-label">部屋コード</span><span id="scCode">----</span><span id="scCount">参加者 0人</span><div id="scQr" class="qr"></div></div>
   <div class="sc-main">
     <div id="scResult" class="hidden"><p id="scWinner"></p><p id="scTitle"></p><p id="scArtist"></p></div>
     <ol id="scList" class="buzzlist"></ol>
@@ -392,7 +403,7 @@
 
 <!-- ホスト画面 -->
 <section id="scr-host" class="scr hidden">
-  <div class="codebox">部屋コード<span id="hostCode">----</span></div>
+  <div class="codebox">部屋コード<span id="hostCode">----</span><div id="hostQr" class="qr"></div></div>
   <div class="h-stage">
   <div class="hrow"><span id="hostQnum">第1問</span><span id="hostCount">参加者 0人</span></div>
   <div id="hostState" class="statebox">待機中（「早押し開始」で曲と受付が始まります）</div>
@@ -514,10 +525,119 @@ const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 紛らわしい I,L,O,0
 
 const $ = id => document.getElementById(id);
 const SCREENS = ["scr-role", "scr-hostcreate", "scr-join", "scr-host", "scr-player", "scr-screenjoin", "scr-screen", "scr-help"];
-function show(id){ SCREENS.forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+/* ---------- QRコードからの入室（?room=コード） ----------
+   入室するか入室画面を離れるまでは、URLにコードを残す（QR読み取りアプリの中の画面から、ブラウザで開き直しても使えるように） */
+let linkCode = null;
+function openRoomLink(){
+  const params = new URLSearchParams(location.search);
+  if (!params.has("room") || params.has("code") || params.has("error")) return; // code / error は Spotify からの戻り
+  const code = params.get("room").trim().toUpperCase();
+  if (code.length !== 4 || [...code].some(c => !CODE_CHARS.includes(c))) { history.replaceState(null, "", location.pathname); return; }
+  $("inName").value = localStorage.getItem("introdon_name") || "";
+  show("scr-join");
+  $("inCode").value = linkCode = code;
+}
+function dropRoomLink(){ // 済んだコードが、次の入室や再読み込みのときに残らないようにする
+  if (!linkCode) return;
+  if ($("inCode").value.trim().toUpperCase() === linkCode) $("inCode").value = "";
+  linkCode = null;
+  history.replaceState(null, "", location.pathname);
+}
+function show(id){
+  if (id !== "scr-join") dropRoomLink();
+  SCREENS.forEach(s => $(s).classList.toggle("hidden", s !== id));
+}
 function genCode(){ let s = ""; for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
 function genId(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
 function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- 入室用QRコード ----------
+   自前の実装（JIS X 0510 / ISO/IEC 18004）。入室用URLは必ず48文字なので、型番4（33×33）・誤り訂正レベルM・8ビットバイトに固定して短くしている（62文字まで） */
+const JOIN_URL = "https://asumax1128.github.io/introdon/?room=";
+function qrMatrix(text){
+  const N = 33, DATA = 64, BLOCK = 32, EC = 18;
+  // 1. データ：モード(4) 長さ(8) 本文 終端(4)。残りは 236, 17 の繰り返しで埋める
+  const bits = [], put = (v, n) => { while (n--) bits.push((v >> n) & 1); };
+  put(4, 4); put(text.length, 8); [...text].forEach(c => put(c.charCodeAt(0), 8)); put(0, 4);
+  const data = [];
+  for (let i = 0; i < bits.length; i += 8) data.push(parseInt(bits.slice(i, i + 8).join(""), 2));
+  for (let pad = 236; data.length < DATA; pad ^= 236 ^ 17) data.push(pad);
+  // 2. 誤り訂正（GF(256) のリード・ソロモン符号）。2ブロックに分け、交互に並べる
+  const exp = [], log = [];
+  for (let i = 0, x = 1; i < 255; i++) { exp[i] = x; log[x] = i; x = x << 1 ^ (x > 127 ? 0x11d : 0); }
+  const mul = (a, b) => a && b ? exp[(log[a] + log[b]) % 255] : 0;
+  let gen = [1];
+  for (let i = 0; i < EC; i++) gen = [...gen, 0].map((c, k) => c ^ (k ? mul(gen[k - 1], exp[i]) : 0));
+  const ecc = block => {
+    const w = [...block, ...Array(EC).fill(0)];
+    for (let i = 0; i < block.length; i++) { const f = w[i]; gen.forEach((g, k) => { w[i + k] ^= mul(g, f); }); }
+    return w.slice(block.length);
+  };
+  const blocks = [data.slice(0, BLOCK), data.slice(BLOCK)], words = [];
+  [blocks, blocks.map(ecc)].forEach(pair => pair[0].forEach((_, i) => words.push(pair[0][i], pair[1][i])));
+  // 3. 決まった模様（位置検出・位置合わせ・タイミング）。null のままのマスにデータを入れる
+  const base = Array.from({ length: N }, () => Array(N).fill(null));
+  const ring = (cy, cx, size, dark) => {
+    for (let y = -size; y <= size; y++) for (let x = -size; x <= size; x++)
+      if (base[cy + y] && base[cy + y][cx + x] !== undefined) base[cy + y][cx + x] = dark(Math.max(Math.abs(y), Math.abs(x)));
+  };
+  [[3, 3], [3, N - 4], [N - 4, 3]].forEach(c => ring(c[0], c[1], 4, d => +(d !== 2 && d !== 4)));
+  ring(26, 26, 2, d => +(d !== 1));
+  for (let i = 8; i < N - 8; i++) base[6][i] = base[i][6] = +(i % 2 === 0);
+  const format = (m, mask) => { // 形式情報：レベルM(00) とマスク番号
+    let rem = mask;
+    for (let i = 0; i < 10; i++) rem = rem << 1 ^ (rem >> 9) * 0x537;
+    const f = (mask << 10 | rem) ^ 0x5412;
+    for (let i = 0; i < 15; i++) {
+      const b = f >> i & 1;
+      if (i < 8) { m[i < 6 ? i : i + 1][8] = b; m[8][N - 1 - i] = b; }
+      else { m[8][i === 8 ? 7 : 14 - i] = b; m[N - 15 + i][8] = b; }
+    }
+    m[N - 8][8] = 1;
+  };
+  format(base, 0); // 場所の予約
+  // 4. データを右下から2列ずつジグザグに置き、8種類のマスクのうち読み取りやすいもの（減点が最少）を選ぶ
+  const MASKS = [(y, x) => (y + x) % 2, y => y % 2, (y, x) => x % 3, (y, x) => (y + x) % 3, (y, x) => ((y >> 1) + (x / 3 | 0)) % 2,
+    (y, x) => y * x % 2 + y * x % 3, (y, x) => (y * x % 2 + y * x % 3) % 2, (y, x) => ((y + x) % 2 + y * x % 3) % 2];
+  const build = k => {
+    const m = base.map(row => row.slice());
+    let i = 0;
+    for (let right = N - 1; right > 0; right -= 2) {
+      if (right === 6) right--;
+      for (let v = 0; v < N; v++) for (const x of [right, right - 1]) {
+        const y = (right + 1 & 2) === 0 ? N - 1 - v : v;
+        if (base[y][x] !== null) continue;
+        m[y][x] = ((i < 800 ? words[i >> 3] >> 7 - (i & 7) & 1 : 0) ^ +(MASKS[k](y, x) === 0));
+        i++;
+      }
+    }
+    format(m, k);
+    return m;
+  };
+  const penalty = m => {
+    let p = 0, dark = 0;
+    [m, m[0].map((_, x) => m.map(row => row[x]))].forEach(g => g.forEach(row => {
+      const s = row.join("");
+      (s.match(/0{5,}|1{5,}/g) || []).forEach(run => { p += run.length - 2; });
+      for (let i = 0; i + 11 <= N; i++) if (/^(10111010000|00001011101)/.test(s.slice(i))) p += 40;
+    }));
+    for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
+      dark += m[y][x];
+      if (y && x && m[y][x] === m[y - 1][x] && m[y][x] === m[y][x - 1] && m[y][x] === m[y - 1][x - 1]) p += 3;
+    }
+    return p + Math.floor(Math.abs(dark * 100 / (N * N) - 50) / 5) * 10;
+  };
+  return MASKS.map((_, k) => build(k)).map(m => ({ m, p: penalty(m) })).reduce((a, b) => b.p < a.p ? b : a).m;
+}
+function renderQr(el, code){ // code が空なら消す。同じ部屋なら描き直さない
+  if ((el.dataset.room || "") === (code || "")) return;
+  el.dataset.room = code || "";
+  if (!code) { el.innerHTML = ""; return; }
+  const m = qrMatrix(JOIN_URL + code), size = m.length + 8; // まわりに4マスの白い余白
+  const d = m.map((row, y) => row.map((v, x) => v ? "M" + (x + 4) + " " + (y + 4) + "h1v1h-1z" : "").join("")).join("");
+  el.innerHTML = "<svg viewBox=\"0 0 " + size + " " + size + "\" role=\"img\" aria-label=\"入室用QRコード\" shape-rendering=\"crispEdges\">" +
+    "<path fill=\"#fff\" d=\"M0 0h" + size + "v" + size + "h-" + size + "z\"/><path fill=\"#000\" d=\"" + d + "\"/></svg>";
+}
 
 /* ---------- Firebase 接続（SDKは動的読込。既に読み込み済みなら使わない） ---------- */
 let db = null, connectPromise = null;
@@ -1343,6 +1463,7 @@ async function createRoom(){
 function enterHost(){
   show("scr-host");
   $("hostCode").textContent = roomCode;
+  renderQr($("hostQr"), roomCode);
   prevBuzzPids = new Set(); prevState = null;
   spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true;
   attachRoom();
@@ -1445,6 +1566,7 @@ async function hostCloseRoom(){
   localStorage.removeItem("introdon_hostroom");
   if (audio().started()) audio().stop(); // 操作ボタンのない画面で曲が鳴り続けないように
   unlistenAll(); roomCode = null; role = null; show("scr-role");
+  renderQr($("hostQr"), null);
 }
 
 /* ================= プレイヤー ================= */
@@ -1575,6 +1697,7 @@ async function joinScreen(){
 function screenRender(){
   const meta = S.meta, locked = S.locked || {}, judged = !!meta && meta.state === "judged";
   $("scCode").textContent = roomCode;
+  renderQr($("scQr"), meta ? roomCode : null); // 閉じられた部屋のQRは出さない
   $("scCount").textContent = "参加者 " + Object.keys(S.players || {}).length + "人";
   $("scQnum").textContent = meta ? "第" + (meta.qnum || 1) + "問" : "";
   $("scState").textContent = !meta ? "部屋が閉じられました" : judged ? "判定ずみ" : meta.state === "open" ? "早押し受付中！" : "待機中";
@@ -1693,6 +1816,7 @@ if (audioSource === "file") flShowMsg("前回選んだ曲は残っていませ�
 $("btnSpDisconnect").addEventListener("click", spotifyDisconnect);
 spotifyRender();
 spotifyHandleReturn();
+openRoomLink();
 </script>
 <script>
 "use strict";

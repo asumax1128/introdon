@@ -61,7 +61,8 @@
   .spotifybox label { margin: 10px 0 4px; }
   .spotifybox select { width: 100%; padding: 12px; font-size: 16px; border-radius: 10px; border: 1px solid #4a4a86;
                        background: #2c2c54; color: #fff; }
-  .nowplaying { margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #14331f; font-size: 15px; overflow-wrap: anywhere; }
+  .nowplaying { display: block; width: 100%; border: none; color: #fff; font-family: inherit; text-align: left; cursor: pointer;
+                margin: 8px 0; padding: 10px 12px; border-radius: 10px; background: #14331f; font-size: 15px; overflow-wrap: anywhere; }
   .buzz { display: block; margin: 22px auto; width: min(72vw, 320px); height: min(72vw, 320px); border-radius: 50%;
           border: none; font-size: 34px; font-weight: 900; color: #fff; cursor: pointer;
           background: radial-gradient(circle at 35% 30%, #fca5a5, #dc2626 60%, #991b1b);
@@ -132,7 +133,7 @@
       <p id="spDeviceInfo" class="small"></p>
       <button id="btnSpDevices" class="bigbtn sub hidden">🔄 再生デバイスを探し直す</button>
       <button id="btnSpStart" class="bigbtn host hidden">▶ プレイリスト再生開始</button>
-      <div id="spNow" class="nowplaying hidden"></div>
+      <button id="spNow" class="nowplaying hidden"></button>
       <button id="btnSpNext" class="bigbtn sub hidden">⏭ 次の曲へ</button>
       <button id="btnSpPause" class="bigbtn sub">⏸ 一時停止</button>
       <button id="btnSpPlay" class="bigbtn sub">▶ 再開</button>
@@ -333,7 +334,10 @@ async function spTokenRequest(params){
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams(params).toString()
   });
-  if (!res.ok) throw new Error("token " + res.status);
+  if (!res.ok) {
+    const j = await res.json().catch(() => null);
+    throw Object.assign(new Error("token " + res.status), { rejected: res.status === 400 && !!j && j.error === "invalid_grant" });
+  }
   const j = await res.json();
   spSaveTokens(j);
   return j;
@@ -350,20 +354,29 @@ function spotifyRefresh(){
   if (!spRefreshing) spRefreshing = spDoRefresh().finally(() => { spRefreshing = null; });
   return spRefreshing;
 }
+/* 連携を解除するのは、Spotify が更新トークン自体を拒否したときだけ。通信断や 5xx ではトークンを残す */
 async function spDoRefresh(){
   const rt = localStorage.getItem(SP_LS_REFRESH);
   if (!rt) return false;
   try {
     await spTokenRequest({ grant_type: "refresh_token", refresh_token: rt, client_id: SPOTIFY_CLIENT_ID });
     return true;
-  } catch (e) { return false; }
+  } catch (e) {
+    if (e.rejected) { spClearTokens(); spotifyRender(); }
+    return false;
+  }
 }
-/* 有効なアクセストークンを返す。期限切れなら更新し、失敗したら連携を解除して null を返す */
+/* 更新に失敗したときの戻り値。連携が残っていれば一時的な失敗として扱う */
+function spRefreshFailed(){
+  return spIsConnected()
+    ? { ok: false, status: -1, reason: "Spotifyとの通信に失敗しました。少し待ってから、もう一度操作してください。" }
+    : { ok: false, status: 401, reason: "連携の有効期限が切れました。再度連携してください。" };
+}
+/* 有効なアクセストークンを返す。期限切れなら更新し、更新できなければ null を返す */
 async function spValidToken(){
   const at = localStorage.getItem(SP_LS_ACCESS), exp = Number(localStorage.getItem(SP_LS_EXPIRES) || 0);
   if (at && Date.now() < exp - 30000) return at;
   if (await spotifyRefresh()) return localStorage.getItem(SP_LS_ACCESS);
-  spClearTokens(); spotifyRender();
   return null;
 }
 /* 失敗理由を日本語にする。detail は Spotify が返したエラー（message / reason） */
@@ -386,7 +399,7 @@ function spReason(path, status, detail){
 /* Spotify API を呼ぶ。戻り値は { ok, status, reason, data }。失敗しても例外を投げない（早押し機能は止めない） */
 async function spotifyApi(path, method, body){
   const token = await spValidToken();
-  if (!token) return { ok: false, status: 401, reason: "連携の有効期限が切れました。再度連携してください。" };
+  if (!token) return spRefreshFailed();
   const call = t => fetch("https://api.spotify.com/v1" + path, {
     method,
     headers: body ? { Authorization: "Bearer " + t, "Content-Type": "application/json" } : { Authorization: "Bearer " + t },
@@ -395,12 +408,11 @@ async function spotifyApi(path, method, body){
   let res;
   try { res = await call(token); } catch (e) { return { ok: false, status: -1, reason: "Spotifyに接続できませんでした。" }; }
   if (res.status === 401) { // トークン失効 → 1回だけ更新して再試行
-    if (await spotifyRefresh()) {
-      try { res = await call(localStorage.getItem(SP_LS_ACCESS)); } catch (e) { return { ok: false, status: -1, reason: "Spotifyに接続できませんでした。" }; }
-    }
-    if (res.status === 401) {
-      spClearTokens(); spotifyRender();
-      return { ok: false, status: 401, reason: "連携の有効期限が切れました。再度連携してください。" };
+    if (!(await spotifyRefresh())) return spRefreshFailed();
+    try { res = await call(localStorage.getItem(SP_LS_ACCESS)); } catch (e) { return { ok: false, status: -1, reason: "Spotifyに接続できませんでした。" }; }
+    if (res.status === 401) { // 更新できたのに拒否された：トークンは残し、やり直しボタンを出す
+      spNeedReauth = true; spotifyRender();
+      return { ok: false, status: 401, reason: "Spotifyの認証に失敗しました。「連携をやり直す」を押してください。" };
     }
   }
   let data = null;
@@ -441,6 +453,7 @@ const SP_NO_DEVICE = "Spotifyアプリで何か1曲再生してから、この�
 let spNeedReauth = false;                        // 許可不足で失敗した → やり直しボタンを出す
 let spTracks = [], spOrder = [], spPos = -1;     // 曲の全体／シャッフルした順番／再生中の位置
 let spNowTrack = null, spStarted = false;        // 再生中の曲／プレイリスト再生を始めたか
+let spShowName = false;                          // 曲名（＝答え）を表示中か。ホストが押したときだけ切り替わる
 let spLoadSeq = 0;                               // 読み込み中に別のプレイリストを選んだとき、古い結果を捨てるため
 let spPlayer = null, spSdkId = null, spSdkPromise = null, spSdkSettled = false;
 let spSdkNote = "";                              // アプリ内プレイヤーを使えなかった理由（画面に出したままにする）
@@ -559,7 +572,8 @@ function spRenderPlaylist(){
   $("btnSpStart").textContent = spStarted ? "🔀 シャッフルし直して最初から" : "▶ プレイリスト再生開始";
   $("btnSpNext").classList.toggle("hidden", !spStarted);
   $("spNow").classList.toggle("hidden", !spNowTrack);
-  $("spNow").textContent = spNowTrack ? "♪ " + spNowTrack.name + " ／ " + spNowTrack.artist : "";
+  $("spNow").textContent = !spNowTrack ? "" : spShowName ? "♪ " + spNowTrack.name + " ／ " + spNowTrack.artist
+    : "♪ 再生中（タップで曲名を表示）";
   const connect = spSdkSettled && !spSdkId, cur = spDevices.find(d => d.id === spDeviceId);
   $("spDeviceInfo").textContent = spSdkId ? "🔊 この画面から音を出します"
     : connect ? (spSdkNote ? "⚠ " + spSdkNote + "Spotifyアプリを操作する方式に切り替えました。" : "") + (cur ? "🔊 「" + cur.name + "」から音を出します" : "🔊 " + SP_NO_DEVICE) : "";
@@ -780,7 +794,7 @@ function enterHost(){
   show("scr-host");
   $("hostCode").textContent = roomCode;
   prevBuzzPids = new Set(); prevState = null;
-  spAutoDone = false; spPrevBuzzCount = null;
+  spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null;
   attachRoom();
   spAutoLoad();
 }
@@ -839,16 +853,22 @@ async function hostNext(){
     });
   } catch (e) {}
 }
+let judgedQnum = null; // 「正解」を処理した問題番号（部屋に入るたびに enterHost で消す）
 async function hostJudge(pid, ok){
   const b = (S.buzzes || {})[pid]; if (!b) return;
-  const wasOpen = !!S.meta && S.meta.state === "open"; // 「正解」の連打で曲が2つ進まないように
+  const wasOpen = !!S.meta && S.meta.state === "open";
+  if (ok) { // 「正解」の連打で曲が2つ進まないように、通信を待つ前に問題番号を記録し、同じ問題の2回目は何もしない
+    const q = S.meta && S.meta.qnum;
+    if (judgedQnum === q) return;
+    judgedQnum = q;
+  }
   try {
     if (ok) {
       await roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name });
       if (wasOpen) spOnCorrect(); // 次の問題の曲を流す（失敗しても早押しには影響しない）
     }
     else await roomRef().child("locked/" + pid).set(true);
-  } catch (e) {}
+  } catch (e) { if (ok) judgedQnum = null; } // 書き込めなかったときは、もう一度「正解」を押せるように戻す
 }
 async function hostKick(pid){
   try {
@@ -1036,6 +1056,7 @@ $("btnSpDevices").addEventListener("click", async () => {
 });
 $("spDeviceSel").addEventListener("change", e => { spDeviceId = e.target.value; spRenderPlaylist(); });
 $("btnSpStart").addEventListener("click", () => { spActivate(); spPlayNext(true); });
+$("spNow").addEventListener("click", () => { spShowName = !spShowName; spRenderPlaylist(); });
 $("btnSpNext").addEventListener("click", () => { spActivate(); spPlayNext(false); });
 document.addEventListener("visibilitychange", () => { // Spotifyアプリで再生して戻ってきたら、デバイスを探し直す
   if (!document.hidden && role === "host" && spIsConnected() && spSdkSettled && !spSdkId && !spDeviceId) spRefreshDevices();

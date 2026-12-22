@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>イントロドン早押し</title>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body { margin: 0; font-family: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Noto Sans JP", sans-serif;
+         background: #141432; color: #fff; min-height: 100vh; }
+  header { text-align: center; padding: 14px 8px 4px; font-size: 22px; font-weight: 800; letter-spacing: 1px; }
+  header small { display: block; font-size: 12px; font-weight: 400; color: #bdbde8; margin-top: 2px; }
+  .scr { max-width: 560px; margin: 0 auto; padding: 12px 16px 32px; }
+  .hidden { display: none !important; }
+  .lead { text-align: center; color: #d7d7f5; line-height: 1.7; }
+  .bigbtn { display: block; width: 100%; margin: 12px 0; padding: 18px 12px; font-size: 19px; font-weight: 700;
+            border: none; border-radius: 14px; color: #fff; background: #3a3a72; cursor: pointer; }
+  .bigbtn.host { background: linear-gradient(180deg, #ff9a3d, #f97316); }
+  .bigbtn.player { background: linear-gradient(180deg, #38bdf8, #2563eb); }
+  .bigbtn.sub { background: #2c2c54; font-size: 16px; padding: 13px; }
+  .bigbtn.danger { background: #5b2333; font-size: 15px; padding: 12px; }
+  .bigbtn:disabled { opacity: .35; cursor: default; }
+  label { display: block; margin: 14px 0 4px; font-size: 14px; color: #bdbde8; }
+  input { width: 100%; padding: 14px; font-size: 18px; border-radius: 10px; border: 2px solid #3a3a72;
+          background: #1d1d42; color: #fff; }
+  input#inCode { text-transform: uppercase; letter-spacing: 6px; font-size: 24px; text-align: center; font-weight: 800; }
+  .msg { min-height: 1.4em; text-align: center; color: #fda4af; font-size: 14px; }
+  .codebox { text-align: center; background: #1d1d42; border: 2px dashed #6366f1; border-radius: 14px;
+             padding: 12px; font-size: 16px; color: #bdbde8; }
+  .codebox span { display: block; font-size: 44px; font-weight: 900; letter-spacing: 10px; color: #fff; }
+  .hrow { display: flex; justify-content: space-between; margin: 12px 2px 0; color: #bdbde8; font-size: 15px; }
+  .statebox { text-align: center; font-size: 19px; font-weight: 700; background: #1d1d42; border-radius: 12px;
+              padding: 14px 10px; margin: 12px 0; line-height: 1.5; }
+  .statebox.open { background: #7c2d12; color: #fed7aa; }
+  .result { text-align: center; font-size: 21px; font-weight: 800; background: #14532d; color: #bbf7d0;
+            border-radius: 12px; padding: 16px 10px; margin: 12px 0; line-height: 1.5; }
+  .result.lose { background: #3f3f46; color: #e4e4e7; }
+  h3 { margin: 20px 0 8px; font-size: 16px; color: #bdbde8; }
+  .buzzlist { list-style: none; margin: 0; padding: 0; }
+  .buzzlist li { display: flex; align-items: center; gap: 8px; background: #1d1d42; border-radius: 12px;
+                 padding: 10px 12px; margin: 8px 0; }
+  .buzzlist li.first { background: #713f12; outline: 2px solid #facc15; }
+  .buzzlist li.locked { opacity: .45; }
+  .buzzlist .rank { font-size: 22px; font-weight: 900; min-width: 2.2em; text-align: center; }
+  .buzzlist .bname { flex: 1; font-size: 18px; font-weight: 700; word-break: break-all; }
+  .buzzlist .turn { font-size: 12px; color: #facc15; font-weight: 700; }
+  .jbtn { border: none; border-radius: 9px; padding: 10px 12px; font-size: 15px; font-weight: 700; color: #fff; cursor: pointer; }
+  .jbtn.ok { background: #16a34a; }
+  .jbtn.ng { background: #dc2626; }
+  .plist { list-style: none; margin: 0; padding: 0; }
+  .plist li { display: flex; align-items: center; gap: 8px; background: #1d1d42; border-radius: 10px;
+              padding: 8px 12px; margin: 6px 0; }
+  .plist .pname { flex: 1; font-size: 16px; word-break: break-all; }
+  .kbtn { border: none; border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #5b2333; color: #fecdd3; cursor: pointer; }
+  .small { color: #8f8fc4; font-size: 13px; text-align: center; }
+  .buzz { display: block; margin: 22px auto; width: min(72vw, 320px); height: min(72vw, 320px); border-radius: 50%;
+          border: none; font-size: 34px; font-weight: 900; color: #fff; cursor: pointer;
+          background: radial-gradient(circle at 35% 30%, #fca5a5, #dc2626 60%, #991b1b);
+          box-shadow: 0 10px 0 #7f1d1d, 0 16px 28px rgba(0,0,0,.5); }
+  .buzz:active:not(:disabled) { transform: translateY(6px); box-shadow: 0 4px 0 #7f1d1d; }
+  .buzz:disabled { background: radial-gradient(circle at 35% 30%, #6b7280, #374151 60%, #1f2937);
+                   box-shadow: 0 10px 0 #111827; color: #d1d5db; cursor: default; }
+  .buzz.ready { animation: pulse 1s infinite; }
+  @keyframes pulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
+</style>
+</head>
+<body>
+<header>🎵 イントロドン早押し<small>曲は先生の端末から流してね。これは早押し専用アプリです</small></header>
+
+<!-- 役割選択 -->
+<section id="scr-role" class="scr">
+  <p class="lead">イントロを聞いて、曲名がわかったら<br>いちばん早くボタンを押そう！</p>
+  <button id="btnRoleHost" class="bigbtn host">ホスト（先生）</button>
+  <button id="btnRolePlayer" class="bigbtn player">プレイヤー（生徒）</button>
+  <button id="btnHostResume" class="bigbtn sub hidden">前の部屋に戻る（ホスト）</button>
+  <p id="roleMsg" class="msg"></p>
+</section>
+
+<!-- ホスト：部屋作成 -->
+<section id="scr-hostcreate" class="scr hidden">
+  <p class="lead">部屋を作ると4文字のコードが出ます。<br>そのコードをみんなに伝えてください。</p>
+  <button id="btnCreateRoom" class="bigbtn host">部屋を作る</button>
+  <button class="bigbtn sub" data-back>もどる</button>
+  <p id="hostCreateMsg" class="msg"></p>
+</section>
+
+<!-- プレイヤー：入室 -->
+<section id="scr-join" class="scr hidden">
+  <label for="inName">名前（ニックネーム可）</label>
+  <input id="inName" type="text" maxlength="12" placeholder="例：たろう" autocomplete="off">
+  <label for="inCode">部屋コード（4文字）</label>
+  <input id="inCode" type="text" maxlength="4" placeholder="ABCD" autocomplete="off">
+  <button id="btnJoin" class="bigbtn player">入室する</button>
+  <button class="bigbtn sub" data-back>もどる</button>
+  <p id="joinMsg" class="msg"></p>
+</section>
+
+<!-- ホスト画面 -->
+<section id="scr-host" class="scr hidden">
+  <div class="codebox">部屋コード<span id="hostCode">----</span></div>
+  <div class="hrow"><span id="hostQnum">第1問</span><span id="hostCount">参加者 0人</span></div>
+  <div id="hostState" class="statebox">待機中（曲を流してから「早押し開始」を押してください）</div>
+  <div id="hostResult" class="result hidden"></div>
+  <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
+  <button id="btnNext" class="bigbtn sub">次の問題へ（早押しをリセット）</button>
+  <h3>早押しランキング</h3>
+  <ol id="buzzList" class="buzzlist"></ol>
+  <p id="buzzEmpty" class="small">まだ誰も押していません</p>
+  <h3>参加者</h3>
+  <ul id="playerList" class="plist"></ul>
+  <button id="btnCloseRoom" class="bigbtn danger">部屋を閉じる（全データを削除）</button>
+</section>
+
+<!-- プレイヤー画面 -->
+<section id="scr-player" class="scr hidden">
+  <div class="hrow"><span id="plQnum">第1問</span><span id="plRoom">部屋 ----</span></div>
+  <div id="plStatus" class="statebox">待機中…先生の合図を待ってね</div>
+  <button id="buzzBtn" class="buzz" disabled>早押し！</button>
+  <div id="plResult" class="result hidden"></div>
+  <button id="btnLeave" class="bigbtn sub">退室する</button>
+</section>
+
+<script>
+"use strict";
+/* ===== イントロドン早押し（早押し判定専用） =====
+   データ: games/introdon/rooms/{CODE}/
+     meta   : { state: "waiting"|"open"|"judged", qnum, winnerId, winnerName, hostId, createdAt }
+     players/{playerId} : { name, joinedAt }
+     buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
+     locked/{playerId}  : true（その問題で不正解になった人）
+   順位は buzzes を at（サーバー時刻）の昇順に並べて決める。端末の時計は使わない。 */
+const FB_CONFIG = {
+  apiKey: "AIzaSyC3__kwx4TH-ezcCCUWcb_J7PWZ7pDUjDc",
+  authDomain: "asumath-games.firebaseapp.com",
+  databaseURL: "https://asumath-games-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "asumath-games",
+  messagingSenderId: "254715782397",
+  appId: "1:254715782397:web:bda2fd2283b292db050a94"
+};
+const RTDB_BASE = "games/introdon/rooms/";
+const SDK_URLS = [
+  "https://www.gstatic.com/firebasejs/12.12.0/firebase-app-compat.js",
+  "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth-compat.js",
+  "https://www.gstatic.com/firebasejs/12.12.0/firebase-database-compat.js"
+];
+const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 紛らわしい I,L,O,0,1 を除外（いろヨミの作法）
+
+const $ = id => document.getElementById(id);
+const SCREENS = ["scr-role", "scr-hostcreate", "scr-join", "scr-host", "scr-player"];
+function show(id){ SCREENS.forEach(s => $(s).classList.toggle("hidden", s !== id)); }
+function genCode(){ let s = ""; for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
+function genId(p){ return p + Date.now().toString(36) + Math.random().toString(36).slice(2, 9); }
+function esc(s){ return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])); }
+
+/* ---------- Firebase 接続（SDKは動的読込。既に読み込み済みなら使わない） ---------- */
+let db = null, connectPromise = null;
+function loadSdk(){
+  if (window.firebase && firebase.database && firebase.auth) return Promise.resolve();
+  return SDK_URLS.reduce((p, url) => p.then(() => new Promise((res, rej) => {
+    const s = document.createElement("script");
+    s.src = url; s.onload = res; s.onerror = () => rej(new Error("SDK読込失敗"));
+    document.head.appendChild(s);
+  })), Promise.resolve());
+}
+function connect(){
+  if (connectPromise) return connectPromise;
+  connectPromise = loadSdk().then(() => {
+    if (!firebase.apps || !firebase.apps.length) firebase.initializeApp(FB_CONFIG);
+    db = firebase.database();
+    return firebase.auth().signInAnonymously();
+  }).then(() => db);
+  connectPromise.catch(() => { connectPromise = null; });
+  return connectPromise;
+}
+const TS = () => firebase.database.ServerValue.TIMESTAMP;
+const roomRef = () => db.ref(RTDB_BASE + roomCode);
+
+/* ---------- リスナー管理 ---------- */
+let listeners = []; // {ref, cb}
+function listen(path, cb){
+  const ref = db.ref(RTDB_BASE + roomCode + "/" + path);
+  const wrapped = snap => cb(snap.val());
+  ref.on("value", wrapped, () => {});
+  listeners.push({ ref, cb: wrapped });
+}
+function unlistenAll(){ listeners.forEach(({ ref, cb }) => { try { ref.off("value", cb); } catch (e) {} }); listeners = []; }
+
+/* ---------- 効果音（ホストのみ・WebAudio） ---------- */
+let AC = null;
+function tone(freq, delay, dur){
+  try {
+    if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
+    if (AC.state === "suspended") AC.resume();
+    const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
+    o.type = "sine"; o.frequency.value = freq;
+    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+  } catch (e) {}
+}
+const sndBuzz = () => tone(880, 0, 0.12);
+const sndCorrect = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.16));
+
+/* ---------- 共通の状態 ---------- */
+let role = null;           // "host" | "player"
+let roomCode = null;
+let myPid = null;
+let myName = "";
+let S = { meta: null, players: {}, buzzes: {}, locked: {} }; // 監視中の部屋の状態
+let buzzSent = false;      // この問題で自分が押したか（ローカルガード）
+let prevBuzzPids = new Set(), prevState = null;
+
+function sortedBuzzes(){
+  return Object.keys(S.buzzes || {}).map(pid => ({ pid, name: S.buzzes[pid].name, at: S.buzzes[pid].at || 0 }))
+    .sort((a, b) => (a.at - b.at) || (a.pid < b.pid ? -1 : 1));
+}
+function currentAnswerer(){
+  const lk = S.locked || {};
+  return sortedBuzzes().find(b => !lk[b.pid]) || null;
+}
+
+/* ================= ホスト ================= */
+async function createRoom(){
+  $("hostCreateMsg").textContent = "";
+  $("btnCreateRoom").disabled = true;
+  try {
+    await connect();
+    myPid = localStorage.getItem("introdon_hostpid") || genId("h");
+    localStorage.setItem("introdon_hostpid", myPid);
+    let code = genCode(), tries = 0;
+    while (tries++ < 20) {
+      const snap = await db.ref(RTDB_BASE + code).once("value");
+      if (!snap.exists()) break;
+      code = genCode();
+    }
+    roomCode = code; role = "host";
+    await db.ref(RTDB_BASE + code).set({
+      meta: { state: "waiting", qnum: 1, hostId: myPid, createdAt: TS() }
+    });
+    localStorage.setItem("introdon_hostroom", code);
+    enterHost();
+  } catch (e) {
+    $("hostCreateMsg").textContent = "接続できませんでした。通信環境を確認してください。";
+  } finally { $("btnCreateRoom").disabled = false; }
+}
+function enterHost(){
+  show("scr-host");
+  $("hostCode").textContent = roomCode;
+  prevBuzzPids = new Set(); prevState = null;
+  attachRoom();
+}
+function hostRender(){
+  const meta = S.meta || { state: "waiting", qnum: 1 };
+  const players = S.players || {}, buzzes = sortedBuzzes(), locked = S.locked || {};
+  $("hostQnum").textContent = "第" + (meta.qnum || 1) + "問";
+  $("hostCount").textContent = "参加者 " + Object.keys(players).length + "人";
+  const st = $("hostState");
+  if (meta.state === "open") { st.textContent = "🔔 早押し受付中！"; st.className = "statebox open"; }
+  else if (meta.state === "judged") { st.textContent = "判定ずみ"; st.className = "statebox"; }
+  else { st.textContent = "待機中（曲を流してから「早押し開始」を押してください）"; st.className = "statebox"; }
+  $("btnStart").disabled = meta.state !== "waiting";
+  const res = $("hostResult");
+  if (meta.state === "judged" && meta.winnerName) {
+    res.textContent = "🎉 " + meta.winnerName + " さん正解！";
+    res.classList.remove("hidden");
+  } else res.classList.add("hidden");
+  // 早押しランキング
+  const ans = currentAnswerer();
+  $("buzzList").innerHTML = buzzes.map((b, i) => {
+    const isLocked = !!locked[b.pid], isTurn = ans && ans.pid === b.pid && meta.state === "open";
+    return "<li class=\"" + (i === 0 && !isLocked ? "first" : "") + (isLocked ? " locked" : "") + "\">" +
+      "<span class=\"rank\">" + (i + 1) + "位</span>" +
+      "<span class=\"bname\">" + esc(b.name) + (isLocked ? "（不正解）" : "") + (isTurn ? " <span class=\"turn\">🎤 回答中</span>" : "") + "</span>" +
+      (meta.state === "open" && !isLocked
+        ? "<button class=\"jbtn ok\" data-judge=\"ok\" data-pid=\"" + b.pid + "\">正解</button>" +
+          "<button class=\"jbtn ng\" data-judge=\"ng\" data-pid=\"" + b.pid + "\">不正解</button>" : "") +
+      "</li>";
+  }).join("");
+  $("buzzEmpty").style.display = buzzes.length ? "none" : "";
+  // 参加者
+  $("playerList").innerHTML = Object.keys(players).map(pid =>
+    "<li><span class=\"pname\">" + esc(players[pid].name) + "</span>" +
+    "<button class=\"kbtn\" data-kick=\"" + pid + "\">削除</button></li>").join("");
+  // 効果音：新しい早押し／正解
+  if (role === "host") {
+    const now = new Set(buzzes.map(b => b.pid));
+    if (meta.state === "open" && [...now].some(p => !prevBuzzPids.has(p))) sndBuzz();
+    if (meta.state === "judged" && prevState !== "judged") sndCorrect();
+    prevBuzzPids = now; prevState = meta.state;
+  }
+}
+async function hostStart(){
+  try { await roomRef().child("meta").update({ state: "open", winnerId: null, winnerName: null }); } catch (e) {}
+}
+async function hostNext(){
+  try {
+    const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
+    await roomRef().child("buzzes").remove();
+    await roomRef().child("locked").remove();
+    await roomRef().child("meta").update({ state: "waiting", qnum: q, winnerId: null, winnerName: null });
+  } catch (e) {}
+}
+async function hostJudge(pid, ok){
+  const b = (S.buzzes || {})[pid]; if (!b) return;
+  try {
+    if (ok) await roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name });
+    else await roomRef().child("locked/" + pid).set(true);
+  } catch (e) {}
+}
+async function hostKick(pid){
+  try {
+    await roomRef().child("players/" + pid).remove();
+    await roomRef().child("buzzes/" + pid).remove();
+    await roomRef().child("locked/" + pid).remove();
+  } catch (e) {}
+}
+async function hostCloseRoom(){
+  try { await roomRef().remove(); } catch (e) {}
+  localStorage.removeItem("introdon_hostroom");
+  unlistenAll(); roomCode = null; role = null; show("scr-role");
+}
+
+/* ================= プレイヤー ================= */
+async function joinRoom(){
+  const name = $("inName").value.trim(), code = $("inCode").value.trim().toUpperCase();
+  $("joinMsg").textContent = "";
+  if (!name) { $("joinMsg").textContent = "名前を入れてください。"; return; }
+  if (code.length !== 4) { $("joinMsg").textContent = "部屋コード（4文字）を入れてください。"; return; }
+  $("btnJoin").disabled = true;
+  try {
+    await connect();
+    const metaSnap = await db.ref(RTDB_BASE + code + "/meta").once("value");
+    if (!metaSnap.exists()) { $("joinMsg").textContent = "部屋が見つかりません。コードを確認してください。"; return; }
+    myPid = localStorage.getItem("introdon_pid") || genId("p");
+    localStorage.setItem("introdon_pid", myPid);
+    localStorage.setItem("introdon_name", name);
+    myName = name; roomCode = code; role = "player";
+    const base = RTDB_BASE + code;
+    await db.ref(base + "/players/" + myPid).set({ name, joinedAt: TS() });
+    db.ref(base + "/players/" + myPid).onDisconnect().remove();
+    db.ref(base + "/buzzes/" + myPid).onDisconnect().remove();
+    db.ref(base + "/locked/" + myPid).onDisconnect().remove();
+    enterPlayer();
+  } catch (e) {
+    $("joinMsg").textContent = "接続できませんでした。通信環境を確認してください。";
+  } finally { $("btnJoin").disabled = false; }
+}
+function enterPlayer(){
+  show("scr-player");
+  $("plRoom").textContent = "部屋 " + roomCode + "／" + myName;
+  buzzSent = false;
+  attachRoom();
+}
+async function leaveRoom(){
+  try {
+    const base = RTDB_BASE + roomCode;
+    ["players", "buzzes", "locked"].forEach(k => {
+      const r = db.ref(base + "/" + k + "/" + myPid);
+      r.onDisconnect().cancel();
+      r.remove();
+    });
+  } catch (e) {}
+  unlistenAll(); roomCode = null; role = null; show("scr-role");
+}
+function doBuzz(){
+  if (buzzSent) return;                       // 二重タップ防止（ローカル）
+  if (!S.meta || S.meta.state !== "open") return;
+  if ((S.locked || {})[myPid]) return;
+  buzzSent = true;
+  $("buzzBtn").disabled = true;
+  if (navigator.vibrate) navigator.vibrate(60);
+  // 1人1ノードへの transaction：既に値があれば中断するので二重登録されない
+  roomRef().child("buzzes/" + myPid).transaction(cur => {
+    if (cur !== null && cur !== undefined) return; // 中断
+    return { name: myName, at: TS() };
+  }, err => { if (err) { buzzSent = false; } });
+}
+function playerRender(){
+  const meta = S.meta;
+  if (!meta) { $("plStatus").textContent = "部屋が閉じられました"; $("buzzBtn").disabled = true; return; }
+  const buzzes = sortedBuzzes(), locked = S.locked || {};
+  const myBuzzIdx = buzzes.findIndex(b => b.pid === myPid);
+  if (myBuzzIdx < 0 && meta.state === "waiting") buzzSent = false;
+  $("plQnum").textContent = "第" + (meta.qnum || 1) + "問";
+  const st = $("plStatus"), btn = $("buzzBtn"), res = $("plResult");
+  btn.classList.remove("ready");
+  if (meta.state === "judged") {
+    btn.disabled = true;
+    const win = meta.winnerId === myPid;
+    st.textContent = "判定ずみ"; st.className = "statebox";
+    res.textContent = win ? "🎉 せいかい！おめでとう！" : "🎉 " + (meta.winnerName || "") + " さんの正解でした";
+    res.className = "result" + (win ? "" : " lose");
+    res.classList.remove("hidden");
+    return;
+  }
+  res.classList.add("hidden");
+  if (locked[myPid]) {
+    st.textContent = "❌ この問題は不正解でした。次の問題を待ってね";
+    st.className = "statebox"; btn.disabled = true; return;
+  }
+  if (meta.state === "waiting") {
+    st.textContent = "待機中…先生の合図を待ってね"; st.className = "statebox"; btn.disabled = true; return;
+  }
+  // state === "open"
+  st.className = "statebox open";
+  if (myBuzzIdx >= 0) {
+    btn.disabled = true;
+    const ans = currentAnswerer();
+    st.textContent = ans && ans.pid === myPid
+      ? "🎤 " + (myBuzzIdx + 1) + "位で押しました。あなたの番！答えてね"
+      : "✋ " + (myBuzzIdx + 1) + "位で押しました。判定を待ってね";
+  } else {
+    st.textContent = "🔔 早押し受付中！わかったら押してね";
+    btn.disabled = false; btn.classList.add("ready");
+  }
+}
+
+/* ================= 部屋の監視（共通） ================= */
+function attachRoom(){
+  S = { meta: null, players: {}, buzzes: {}, locked: {} };
+  const render = () => { if (role === "host") hostRender(); else playerRender(); };
+  listen("meta", v => { S.meta = v; render(); });
+  listen("players", v => { S.players = v || {}; render(); });
+  listen("buzzes", v => { S.buzzes = v || {}; if (role === "player") buzzSent = !!S.buzzes[myPid]; render(); });
+  listen("locked", v => { S.locked = v || {}; render(); });
+}
+
+/* ================= 画面遷移 ================= */
+$("btnRoleHost").addEventListener("click", () => show("scr-hostcreate"));
+$("btnRolePlayer").addEventListener("click", () => {
+  $("inName").value = localStorage.getItem("introdon_name") || "";
+  show("scr-join");
+});
+document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => show("scr-role")));
+$("btnCreateRoom").addEventListener("click", createRoom);
+$("btnJoin").addEventListener("click", joinRoom);
+$("btnStart").addEventListener("click", hostStart);
+$("btnNext").addEventListener("click", hostNext);
+$("btnCloseRoom").addEventListener("click", hostCloseRoom);
+$("btnLeave").addEventListener("click", leaveRoom);
+$("buzzBtn").addEventListener("click", doBuzz);
+$("buzzList").addEventListener("click", e => {
+  const b = e.target.closest("[data-judge]"); if (!b) return;
+  hostJudge(b.dataset.pid, b.dataset.judge === "ok");
+});
+$("playerList").addEventListener("click", e => {
+  const b = e.target.closest("[data-kick]"); if (!b) return;
+  hostKick(b.dataset.kick);
+});
+if (localStorage.getItem("introdon_hostroom")) {
+  const rb = $("btnHostResume");
+  rb.classList.remove("hidden");
+  rb.addEventListener("click", async () => {
+    try {
+      await connect();
+      roomCode = localStorage.getItem("introdon_hostroom");
+      myPid = localStorage.getItem("introdon_hostpid") || genId("h");
+      role = "host";
+      const snap = await db.ref(RTDB_BASE + roomCode + "/meta").once("value");
+      if (!snap.exists()) { $("roleMsg").textContent = "前の部屋は見つかりませんでした。"; localStorage.removeItem("introdon_hostroom"); rb.classList.add("hidden"); return; }
+      enterHost();
+    } catch (e) { $("roleMsg").textContent = "接続できませんでした。"; }
+  });
+}
+</script>
+</body>
+</html>

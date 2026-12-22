@@ -263,6 +263,14 @@
   #scList li.first .bname, #scList li.is-turn .bname, #scList li.is-win .bname { font-size: clamp(30px, 5.4vw, 118px); }
   #scList .turn { font-size: clamp(15px, 2.2vw, 48px); }
   #btnScreenLeave { grid-area: leave; justify-self: center; width: auto; margin: 4px 0 0; padding: 6px 18px; min-height: 44px; font-size: 14px; background: transparent; box-shadow: none; color: var(--onlight); }
+  /* スクリーンから曲を流すときの連携と状態。退出ボタンと同じ段の左隅に置き、順位や答えには重ねない */
+  .scsp { font-size: 12px; line-height: 1.5; color: var(--onlight); }
+  .scsp p { margin: 0; overflow-wrap: anywhere; } .scsp .scsp-note { color: var(--dim); }
+  .scsp button { font-family: inherit; font-size: 12px; min-height: 32px; padding: 4px 12px; margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--ivory); cursor: pointer; }
+  #scSpJoin { font-size: 14px; background: var(--panel); border-radius: 14px; padding: 14px; margin-top: 20px; }
+  #scSpJoin button { display: block; width: 100%; font-size: 16px; font-weight: 700; min-height: 50px; margin: 8px 0; }
+  #scSp { grid-column: 1 / -1; justify-self: start; }
+  @media (min-width: 900px) { #scSp { align-self: end; width: 34vw; margin-top: calc(-1.4vw - 48px); } }
   /* 待機中は、参加しやすいよう部屋コードを主役にする */
   body[data-stage="waiting"] #scr-screen { grid-template-areas: "top top" "room room" "main main" "leave leave"; }
   body[data-stage="waiting"] .sc-room { grid-template-columns: auto auto; grid-template-rows: 1fr auto auto 1fr; justify-content: center; column-gap: 4vw; text-align: center; padding: 3vh 0; }
@@ -339,7 +347,7 @@
     <li>自分の番が来たら答えてください。正解すると全員の画面に結果と曲名が出ます。</li>
   </ol>
   <h3>スクリーン表示（大きな画面に映すとき）</h3>
-  <p>教室のプロジェクターなどに映すときは、映す側の端末でタイトル画面の「スクリーン表示」を押し、部屋コードを入れて「スクリーンに表示する」を押してください。早押しの順位と答えが大きく表示される、観戦専用の画面になります。この画面からは操作できません。出題者は手元のスマホで操作し、曲名も手元だけで確認するのがおすすめです。</p>
+  <p>教室のプロジェクターなどに映すときは、映す側の端末でタイトル画面の「スクリーン表示」を押し、部屋コードを入れて「スクリーンに表示する」を押してください。早押しの順位と答えが大きく表示される、観戦専用の画面になります。この画面からは操作できません。出題者は手元のスマホで操作し、曲名も手元だけで確認するのがおすすめです。スクリーン表示のパソコンから曲を流すこともできます。スクリーン表示の画面でSpotifyと連携すると、そのパソコンが再生先として選べるようになります。</p>
   <h3>曲の流し方（Spotify）</h3>
   <ol>
     <li>ホスト画面で「Spotifyと連携する」を押し、画面の案内に沿って許可します（Spotifyプレミアムが必要です）。</li>
@@ -391,6 +399,13 @@
   <button id="btnScreenJoin" class="bigbtn host">スクリーンに表示する</button>
   <button class="bigbtn sub" data-back>もどる</button>
   <p id="screenMsg" class="msg"></p>
+  <div id="scSpJoin" class="scsp">
+    <p>この端末から曲を流すとき（Spotify）は、ホストと同じSpotifyアカウントで連携してください。順位と答えを映すだけなら、連携はいりません。</p>
+    <p data-scsp="state"></p>
+    <button id="btnScSpJoin" data-scsp="button" class="hidden"></button>
+    <button id="btnScSpJoinOff" data-scsp="disconnect" class="hidden">連携を解除</button>
+    <p class="scsp-note">PCをスリープさせないでください</p>
+  </div>
 </section>
 
 <!-- スクリーン表示（読み取り専用） -->
@@ -402,6 +417,12 @@
     <ol id="scList" class="buzzlist"></ol>
   </div>
   <button id="btnScreenLeave" class="bigbtn sub">スクリーン表示を終わる</button>
+  <div id="scSp" class="scsp">
+    <p data-scsp="state"></p>
+    <button id="btnScSp" data-scsp="button" class="hidden"></button>
+    <button id="btnScSpOff" data-scsp="disconnect" class="hidden">連携を解除</button>
+    <p class="scsp-note">PCをスリープさせないでください</p>
+  </div>
 </section>
 
 <!-- ホスト画面 -->
@@ -443,6 +464,7 @@
       </div>
       <p id="spDeviceInfo" class="small"></p>
       <button id="btnSpDevices" class="bigbtn sub hidden">🔄 再生デバイスを探し直す</button>
+      <button id="btnSpUseScreen" class="bigbtn sub hidden">📺 スクリーンから音を出す</button>
       <button id="btnSpStart" class="bigbtn host hidden">▶ プレイリスト再生開始</button>
       <button id="spNow" class="nowplaying hidden"></button>
       <button id="btnSpNext" class="bigbtn sub hidden">⏭ 次の曲へ</button>
@@ -549,6 +571,7 @@ function dropRoomLink(){ // 済んだコードが、次の入室や再読み込�
 }
 function show(id){
   if (id !== "scr-join") dropRoomLink();
+  scPlayerFollow(id);
   SCREENS.forEach(s => $(s).classList.toggle("hidden", s !== id));
 }
 function genCode(){ let s = ""; for (let i = 0; i < 4; i++) s += CODE_CHARS[Math.floor(Math.random() * CODE_CHARS.length)]; return s; }
@@ -720,7 +743,7 @@ let spAutoDone = false;        // この問題で既に自動停止したか
 let spPrevBuzzCount = null;    // 前回観測した buzz 件数（null = まだ観測していない）
 
 function spIsConnected(){ return !!localStorage.getItem(SP_LS_REFRESH); }
-function spShowMsg(t){ const el = $("spMsg"); if (el) el.textContent = t || ""; }
+function spShowMsg(t){ if (scMode) { scNote = t || ""; scSpRender(); return; } const el = $("spMsg"); if (el) el.textContent = t || ""; }
 function spotifyRender(){
   const on = spIsConnected();
   $("spStatus").textContent = on ? "連携済み（1位の早押しで自動で一時停止します）" : "未連携";
@@ -751,7 +774,7 @@ async function buildSpotifyAuthUrl(){
   const verifier = spRandomString(64), state = spRandomString(16);
   sessionStorage.setItem(SP_SS_VERIFIER, verifier);
   sessionStorage.setItem(SP_SS_STATE, state);
-  sessionStorage.setItem(SP_SS_RETURN, "1");
+  sessionStorage.setItem(SP_SS_RETURN, scMode ? SC_RETURN + (roomCode || $("inScreenCode").value.trim().toUpperCase()) : "1");
   const q = new URLSearchParams({
     client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: SPOTIFY_REDIRECT_URI,
     scope: SPOTIFY_SCOPES, state, code_challenge_method: "S256", code_challenge: await spChallenge(verifier)
@@ -911,6 +934,7 @@ function spotifyDisconnect(){
    再生先は、アプリ内プレイヤー（spSdkId）があればそれを、なければ Spotify アプリ等のデバイス（spDeviceId）を使う。 */
 const SP_LS_PLAYLIST = "introdon_sp_playlist", SP_LS_PLAYLIST_NAME = "introdon_sp_playlist_name";
 const SP_NO_DEVICE = "Spotifyアプリで何か1曲再生してから、この画面に戻ってください。";
+const SP_PLAYER_NAME = "イントロドン早押し", SC_PLAYER_NAME = "イントロドン スクリーン"; // アプリ内プレイヤーの名前（ホスト／スクリーン）
 let spNeedReauth = false;                        // 許可不足で失敗した → やり直しボタンを出す
 let spTracks = [], spOrder = [], spPos = -1;     // 曲の全体／シャッフルした順番／再生中の位置
 let spNowTrack = null, spStarted = false;        // 再生中の曲／プレイリスト再生を始めたか
@@ -922,6 +946,7 @@ let spNextPending = true;                        // 次の曲が待機中か（t
 let spManualAdvanced = false;                    // 判定後にホストが手動で次の曲を流したか（hostNext で待機に戻さない）
 let spLoadSeq = 0;                               // 読み込み中に別のプレイリストを選んだとき、古い結果を捨てるため
 let spPlayer = null, spSdkId = null, spSdkPromise = null, spSdkSettled = false;
+let spSdkGen = 0;                                // 片付けるたびに増やす（準備の途中で片付けたプレイヤーを、後から立ち上げないため）
 let spSdkNote = "";                              // アプリ内プレイヤーを使えなかった理由（画面に出したままにする）
 let spDevices = [], spDeviceId = null;
 let spLastDevice = null;                         // 最後に再生できた（または手で選んだ）Connect デバイス { id, name }。ページを開いている間だけ覚える
@@ -1052,15 +1077,19 @@ function spRenderPlaylist(){
   $("spDeviceInfo").textContent = spSdkId ? "🔊 この画面から音を出します"
     : connect ? (spSdkNote ? "⚠ " + spSdkNote + "Spotifyアプリを操作する方式に切り替えました。" : "") + (cur ? "🔊 「" + cur.name + "」から音を出します" : "🔊 " + SP_NO_DEVICE) : "";
   $("btnSpDevices").classList.toggle("hidden", !connect);
+  $("btnSpUseScreen").classList.toggle("hidden", !spSdkId);
   $("spDeviceBox").classList.toggle("hidden", !connect || spDevices.length < 2);
+  scSpRender();
 }
 
 /* アプリ内プレイヤー（Web Playback SDK）。使えなければ理由を出して Connect 操作に切り替える（例外は投げない） */
 function spEnsureSdk(){
   if (!spSdkPromise) {
+    const gen = spSdkGen;
     spSdkPromise = spStartSdk().catch(async e => {
-      if (!spIsConnected()) return;
+      if (!spIsConnected() || gen !== spSdkGen) return;
       spSdkSettled = true; spSdkNote = e.message;
+      if (scMode) { scSpRender(); return; } // スクリーンは音を出すだけなので、ほかの再生先は探さない
       await spRefreshDevices();
     });
   }
@@ -1083,11 +1112,12 @@ function spLoadSdkScript(){
 async function spStartSdk(){
   // iOS では準備完了になっても音が出ないことがあるため、最初から Connect 操作にする
   if (spIsIOS()) throw new Error("");
+  const gen = spSdkGen;
   await spLoadSdkScript();
-  if (!spIsConnected()) throw new Error("未連携");
+  if (!spIsConnected() || gen !== spSdkGen) throw new Error("未連携");
   await new Promise((res, rej) => {
     const p = new window.Spotify.Player({
-      name: "イントロドン早押し",
+      name: scMode ? SC_PLAYER_NAME : SP_PLAYER_NAME,
       getOAuthToken: cb => { spValidToken().then(tk => { if (tk) cb(tk); }); }
     });
     spPlayer = p;
@@ -1097,7 +1127,9 @@ async function spStartSdk(){
       spPlayer = null; spSdkId = null;
       try { p.disconnect(); } catch (e) {}
       if (!ready) { rej(new Error(msg)); return; }
-      spSdkNote = msg; spRefreshDevices(); // 使っている途中で落ちた
+      spSdkNote = msg;
+      if (scMode) { spSdkSettled = true; scState = null; scSpRender(); return; }
+      spRefreshDevices(); // 使っている途中で落ちた
     };
     p.addListener("ready", ({ device_id }) => {
       if (spPlayer !== p) return;
@@ -1111,14 +1143,17 @@ async function spStartSdk(){
       fail("アプリ内プレイヤーの許可がありません。「連携をやり直す」を押してください。");
     });
     p.addListener("account_error", () => fail("Spotifyプレミアムでないため、アプリ内で再生できません。"));
-    p.addListener("playback_error", () => spShowMsg("⚠ 曲を再生できませんでした。「次の曲へ」を押してください。"));
-    p.addListener("autoplay_failed", () => spShowMsg("⚠ ブラウザが自動再生を止めました。「▶ 再開」を押してください。"));
+    p.addListener("playback_error", () => spShowMsg("⚠ 曲を再生できませんでした。" + (scMode ? "ホストの画面で「次の曲へ」を押してください。" : "「次の曲へ」を押してください。")));
+    p.addListener("autoplay_failed", () => spShowMsg(scMode ? "⚠ ブラウザが音を止めました。この画面を1回クリックしてから、ホストの画面で「▶ 再開」を押してください。"
+      : "⚠ ブラウザが自動再生を止めました。「▶ 再開」を押してください。"));
+    if (scMode) p.addListener("player_state_changed", s => { if (spPlayer === p) { scState = s ? (s.paused ? "paused" : "playing") : null; if (scState === "playing") scNote = ""; scSpRender(); } });
     Promise.resolve(p.connect()).then(ok => { if (!ok) fail("アプリ内プレイヤーに接続できませんでした。"); }, () => fail("アプリ内プレイヤーに接続できませんでした。"));
     setTimeout(() => { if (!ready) fail("アプリ内プレイヤーの準備が終わりませんでした。"); }, 10000);
   });
 }
 function spStopSdk(){
   const p = spPlayer;
+  spSdkGen++;
   spPlayer = null; spSdkId = null; spSdkPromise = null; spSdkSettled = false; spSdkNote = "";
   if (p) { try { p.disconnect(); } catch (e) {} }
 }
@@ -1131,12 +1166,36 @@ async function spRefreshDevices(api = spotifyApi){
   if (r.dropped) return false;
   if (!r.ok) { spDevices = []; spDeviceId = null; spRenderPlaylist(); spShowMsg("⚠ " + r.reason); return false; }
   spDevices = ((r.data && r.data.devices) || []).filter(d => d.id && !d.is_restricted);
+  spFollowScreen();
   if (!spDevices.some(d => d.id === spDeviceId)) {
     const d = spDevices.find(x => x.is_active) || spDevices[0];
     spDeviceId = d ? d.id : null;
   }
   spFillDevices();
   return true;
+}
+/* スクリーンのプレイヤーは、ページを開き直すとIDが変わる。再生先に使っていたなら、同じ名前の新しいIDへ付け替える */
+function spFollowScreen(){
+  const old = spLastDevice, now = spDevices.find(d => d.name === SC_PLAYER_NAME);
+  if (!old || !now || old.name !== SC_PLAYER_NAME || spDevices.some(d => d.id === old.id)) return;
+  if (spPickedId === old.id) spPickedId = now.id;
+  if (!spDeviceId || spDeviceId === old.id) spDeviceId = now.id;
+  spLastDevice = now;
+}
+/* アプリ内プレイヤーを使っているホスト（PCなど）で、再生先をスクリーンに替える。以後は Connect 操作になり、戻すにはページを開き直す */
+async function spUseScreen(){
+  const room = roomCode;
+  const r = await spSerial(() => spotifyApi("/me/player/devices", "GET"));
+  if (role !== "host" || roomCode !== room || !spSdkId) return;
+  const d = r.ok && ((r.data && r.data.devices) || []).find(x => x.id && x.name === SC_PLAYER_NAME);
+  if (!d) { spShowMsg("⚠ " + (r.ok ? "スクリーンのプレイヤーが見つかりません。スクリーン表示の画面で、同じSpotifyアカウントと連携してください。" : r.reason)); return; }
+  hostTouched(false);
+  spStopSdk();
+  spSdkPromise = Promise.resolve(); spSdkSettled = true;
+  spSetPlaying(false);
+  spDevices = r.data.devices.filter(x => x.id && !x.is_restricted && x.name !== SP_PLAYER_NAME);
+  spDeviceId = spPickedId = d.id; spLastDevice = d;
+  spFillDevices(); spShowMsg("");
 }
 function spFillDevices(){
   const sel = $("spDeviceSel");
@@ -1595,6 +1654,20 @@ async function spotifyHandleReturn(){
   const wantReturn = sessionStorage.getItem(SP_SS_RETURN);
   sessionStorage.removeItem(SP_SS_VERIFIER); sessionStorage.removeItem(SP_SS_STATE); sessionStorage.removeItem(SP_SS_RETURN);
   history.replaceState(null, "", location.pathname); // URLから code 等を取り除く
+  if (wantReturn && wantReturn.startsWith(SC_RETURN)) { // スクリーンで連携した：部屋コードを入れたまま、スクリーン入室の画面に戻る
+    $("inScreenCode").value = wantReturn.slice(SC_RETURN.length);
+    show("scr-screenjoin");
+    const bad = err ? "Spotify連携がキャンセルされました。"
+      : !verifier || (savedState && params.get("state") !== savedState) ? "Spotify連携を確認できませんでした。もう一度お試しください。" : "";
+    if (!bad) spShowMsg("Spotifyと連携しています…");
+    const ok = !bad && await spotifyExchange(code, verifier);
+    if (ok) spNeedReauth = false;
+    spotifyRender();
+    if (!scMode) return; // 待っている間に、ほかの画面へ移った
+    spShowMsg(bad || (ok ? "" : "Spotify連携に失敗しました。もう一度お試しください。"));
+    if (ok) scPlayerStart();
+    return;
+  }
   if (err) { $("roleMsg").textContent = "Spotify連携がキャンセルされました。"; return; }
   if (!verifier || (savedState && params.get("state") !== savedState)) {
     $("roleMsg").textContent = "Spotify連携を確認できませんでした。もう一度お試しください。";
@@ -1935,6 +2008,46 @@ function screenRender(){
 }
 function leaveScreen(){ unlistenAll(); roomCode = null; role = null; show("scr-role"); }
 
+/* ---------- スクリーンから曲を流す（Spotify のみ） ----------
+   スクリーンのブラウザで Web Playback SDK のプレイヤーを立ち上げ、Connect の再生先としてホストから操作してもらう。
+   ここでは音を出すだけで、再生の命令は出さない。曲名は受け取っても画面に出さない */
+const SC_RETURN = "screen:";                     // 認可から戻ったとき、スクリーン入室の画面へ戻る印（後ろに部屋コード）
+let scMode = false;                              // スクリーン入室の画面かスクリーン表示を開いているか
+let scState = null;                              // このプレイヤーの状態。null = 再生先になっていない／"playing"／"paused"
+let scNote = "";                                 // 連携や再生についてのお知らせ
+function scPlayerFollow(id){ // 画面が替わるたびに呼ぶ：スクリーンの画面にいる間だけプレイヤーを動かす
+  const on = id === "scr-screenjoin" || id === "scr-screen";
+  if (on === scMode) return;
+  if (on) { spStopSdk(); scMode = true; scState = null; scNote = ""; scPlayerStart(); }
+  else { spStopSdk(); scMode = false; }
+}
+function scPlayerStart(){
+  if (spIsConnected()) spEnsureSdk();
+  scSpRender();
+}
+function scSpRender(){
+  if (!scMode) return;
+  const on = spIsConnected(), failed = on && spSdkSettled && !spPlayer;
+  const state = spIsIOS() ? "🎧 この端末では、スクリーンから曲を流せません" : !on ? "🎧 Spotify未連携"
+    : failed ? "🎧 Spotify連携済み ／ ⚠ " + spSdkNote.replace("「連携をやり直す」を押してください。", "")
+    : !spSdkId ? "🎧 Spotify連携済み ／ プレイヤーを準備しています…"
+    : "🎧 Spotify連携済み ／ " + (scState ? "再生先：この画面 ／ " + (scState === "playing" ? "♪ 再生中" : "⏸ 停止中") : "再生先：まだ（ホストで「" + SC_PLAYER_NAME + "」を選んで曲を流してください）");
+  const label = spIsIOS() ? "" : !on ? "Spotifyと連携する" : !failed ? "" : spNeedReauth ? "連携をやり直す" : "もう一度つなぐ";
+  document.querySelectorAll('[data-scsp="state"]').forEach(el => { el.textContent = state + (scNote ? " ／ " + scNote : ""); });
+  document.querySelectorAll('[data-scsp="button"]').forEach(el => { el.textContent = label; el.classList.toggle("hidden", !label); });
+  document.querySelectorAll('[data-scsp="disconnect"]').forEach(el => { el.classList.toggle("hidden", !on); });
+}
+function scSpDisconnect(){
+  spStopSdk(); spClearTokens();
+  scState = null; scNote = "連携を解除しました";
+  scSpRender();
+}
+function scSpButton(){
+  scNote = "";
+  if (spIsConnected() && !spNeedReauth) { spStopSdk(); scPlayerStart(); return; }
+  spStopSdk(); spClearTokens(); spotifyConnect();
+}
+
 /* ================= 部屋の監視（共通） ================= */
 function attachRoom(){
   S = { meta: null, players: {}, buzzes: {}, locked: {} };
@@ -1956,6 +2069,9 @@ document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click"
 $("btnRoleScreen").addEventListener("click", () => show("scr-screenjoin"));
 $("btnScreenJoin").addEventListener("click", joinScreen);
 $("btnScreenLeave").addEventListener("click", leaveScreen);
+document.querySelectorAll('[data-scsp="button"]').forEach(b => b.addEventListener("click", scSpButton));
+document.querySelectorAll('[data-scsp="disconnect"]').forEach(b => b.addEventListener("click", scSpDisconnect));
+document.addEventListener("click", () => { if (scMode) spActivate(); }, true); // スクリーンの画面では、どこを押しても音を出せる状態にする
 $("btnCreateRoom").addEventListener("click", createRoom);
 $("btnJoin").addEventListener("click", joinRoom);
 $("btnStart").addEventListener("click", hostStart);
@@ -2008,6 +2124,7 @@ $("spListSel").addEventListener("change", e => {
 $("btnSpDevices").addEventListener("click", async () => {
   if (await spRefreshDevices()) spShowMsg(spDevices.length ? "" : "⚠ " + SP_NO_DEVICE);
 });
+$("btnSpUseScreen").addEventListener("click", spUseScreen);
 $("spDeviceSel").addEventListener("change", e => {
   spDeviceId = spPickedId = e.target.value;
   spLastDevice = spDevices.find(d => d.id === spDeviceId) || null;

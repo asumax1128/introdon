@@ -329,7 +329,7 @@
   <div class="codebox">部屋コード<span id="hostCode">----</span></div>
   <div class="h-stage">
   <div class="hrow"><span id="hostQnum">第1問</span><span id="hostCount">参加者 0人</span></div>
-  <div id="hostState" class="statebox">待機中（曲を流してから「早押し開始」を押してください）</div>
+  <div id="hostState" class="statebox">待機中（「早押し開始」で曲と受付が始まります）</div>
   <div class="hctl">
     <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
     <button id="btnNext" class="bigbtn sub">次の問題へ<small>（早押しをリセット）</small></button>
@@ -1290,7 +1290,7 @@ function hostRender(){
   const st = $("hostState");
   if (meta.state === "open") { st.textContent = "🔔 早押し受付中！"; st.className = "statebox open"; }
   else if (meta.state === "judged") { st.textContent = "判定ずみ"; st.className = "statebox"; }
-  else { st.textContent = "待機中（曲を流してから「早押し開始」を押してください）"; st.className = "statebox"; }
+  else { st.textContent = "待機中（「早押し開始」で曲と受付が始まります）"; st.className = "statebox"; }
   $("btnStart").disabled = meta.state !== "waiting";
   const res = $("hostResult");
   if (meta.state === "judged" && meta.winnerName) {

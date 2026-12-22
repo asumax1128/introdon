@@ -993,6 +993,7 @@ async function hostStart(){
 }
 async function hostNext(){
   spAutoDone = false; // 次の問題ではまた自動停止できるようリセット
+  if (spStarted) spNextPending = true; // この問題で曲を流していたら、正解がなくても次の曲を待機させる
   try {
     const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
     await roomRef().update({

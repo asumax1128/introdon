@@ -8,7 +8,7 @@
 <style>
   /* ===== デザイン：暗転したステージ。画面全体の「照明」で状態を伝える =====
      body[data-scr]   … 表示中の画面（末尾の演出スクリプトが付ける）
-     body[data-stage] … 照明の状態  idle / waiting / open / answer(ホスト：回答中) / buzzed / turn / locked / won / lost / correct(ホスト：正解) / closed
+     body[data-stage] … 照明の状態  idle / waiting / open / answer(ホスト：回答中) / buzzed / turn / scored(アーティスト正解) / locked / won / lost / correct(ホスト：正解) / closed
      重くしないため、動かすのは transform と opacity だけ。常に動くのは受付中のボタンの輪1つだけ。 */
   :root {
     color-scheme: dark;
@@ -125,10 +125,36 @@
   .buzzlist li.enter { animation: slam .34s cubic-bezier(.2,1.25,.4,1) backwards; }
   @keyframes slam { from { transform: translateX(-36px) scale(1.04); opacity: 0; } }
   .jbtn { border: none; border-radius: 10px; min-height: 44px; padding: 8px 13px; font-size: 16px; font-weight: 800; color: #fff; cursor: pointer; transition: transform .08s; }
-  .jbtn.ok { background: #0e7a43; } .jbtn.ng { background: #c02a2a; }
-  .buzzlist li.is-turn .bname { flex-basis: 60%; }
-  .buzzlist li.is-turn .jbtn { flex: 1 1 40%; min-height: 60px; font-size: 21px; box-shadow: 0 4px 0 rgba(60,30,0,.5); }
-  .buzzlist li:not(.is-turn) .jbtn { background: transparent; border: 1px solid var(--line); color: var(--dim); font-size: 14px; padding: 8px 10px; }
+  .jbtn.ok { background: #0b6b3a; } .jbtn.ng { background: #c02a2a; }
+  .buzzlist li.is-turn .bname { flex-basis: 40%; }
+  .jbtn.title { background: #1c5fae; } .jbtn.artist { background: #6f3fa6; }
+  .judge { flex: 1 1 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .judge .jbtn { min-height: 62px; padding: 6px 4px; font-size: 18px; line-height: 1.25; box-shadow: 0 4px 0 rgba(60,30,0,.5); }
+  .judge .jbtn.artist { font-size: min(15px, 3.7vw); letter-spacing: -.03em; } .judge .jbtn small { display: block; font-size: 13px; font-weight: 700; opacity: .9; }
+  .buzzlist li.got { background: #2a2038; border: 1px solid #8e63c4; color: var(--ivory); }
+  .buzzlist .bpt { font-size: 14px; font-weight: 700; opacity: .8; white-space: nowrap; }
+
+  /* 10秒カウント：残りを輪の減り方と数字で出す（--p は残りの割合。turnTick が書く） */
+  .cd { --p: 100; position: relative; flex: none; display: grid; place-items: center; align-content: center; width: var(--cd); height: var(--cd); border-radius: 50%;
+        font-family: var(--num); font-weight: 800; line-height: 1; color: var(--ivory); background: conic-gradient(var(--cdc, var(--gold)) calc(var(--p) * 1%), #463a4e 0); }
+  .cd::before { content: ""; position: absolute; top: 9%; right: 9%; bottom: 9%; left: 9%; border-radius: 50%; background: var(--floor); }
+  .cd b { position: relative; font-size: calc(var(--cd) * .5); font-weight: 800; }
+  .cd i { position: relative; font: 900 calc(var(--cd) * .13)/1.2 var(--display); white-space: nowrap; color: #ffb4ab; } .cd i:empty { display: none; }
+  .cd.hurry { --cdc: #ff5a48; } .cd.hurry b { color: #ff8a7c; } .cd.over { background: #a30f12; }
+  .cd.over b { font-size: calc(var(--cd) * .36); }
+  .buzzlist .cd { --cd: 62px; }
+
+  /* スコア */
+  .scores { list-style: none; margin: 0; padding: 0; }
+  .scores li { display: flex; align-items: center; gap: .5em; min-width: 0; padding: .28em .7em; border-radius: .5em; background: var(--panel); font-weight: 800; line-height: 1.3; }
+  .scores .srank { flex: none; min-width: 1.5em; text-align: center; font-family: var(--num); color: var(--dim); }
+  .scores .sname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; }
+  .scores .spt { flex: none; font-family: var(--num); color: var(--gold); } .scores .spt small { font-family: var(--display); font-size: .7em; margin-left: .1em; }
+  .scores li.r1 { background: linear-gradient(90deg, #6b4c06, #3a2b10); } .scores li.r1 .srank { color: var(--gold); }
+  .scores li.r2 .srank, .scores li.r3 .srank { color: var(--ivory); } .scores li.r2, .scores li.r3 { background: var(--panel2); }
+  .scores li.me { box-shadow: inset 0 0 0 2px var(--gold); }
+  .h-score { margin-top: 20px; } #hostScores { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 6px; max-height: 262px; overflow-y: auto; }
+  .gotline { margin: 10px 0; padding: 10px 12px; border: 1px solid #8e63c4; border-radius: 12px; background: #2a2038; color: var(--ivory); text-align: center; font-weight: 800; line-height: 1.4; overflow-wrap: anywhere; }
   .plist { display: grid; grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 8px; }
   .plist li { display: flex; align-items: center; gap: 6px; background: var(--panel); border-radius: 10px; padding: 5px 5px 5px 12px; }
   .plist .pname { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; line-height: 1.3; overflow-wrap: anywhere; }
@@ -205,6 +231,16 @@
   body[data-stage="buzzed"] #plStatus { background: #7a2b14; }
   body[data-stage="locked"] #plStatus { background: transparent; border: 1px solid var(--line); color: var(--onlight); }
   body[data-stage="locked"] .buzz:disabled { opacity: .45; }
+  /* 自分の番：ボタンの代わりに、残り時間を画面の主役にする */
+  body[data-stage="turn"] .buzzwrap { display: none; }
+  #plTurn { order: 2; margin: auto; padding: 14px 0; } #plTurn .cd { --cd: min(80vw, 50vh, 400px); animation: hit .4s cubic-bezier(.2,1.5,.4,1); box-shadow: 0 0 0 10px rgba(255,201,64,.16), 0 0 60px rgba(255,201,64,.35); }
+  body[data-stage="scored"] { --light: #a97be0; --light-on: .4; }
+  body[data-stage="scored"] #plStatus { background: #2a2038; border: 1px solid #8e63c4; } body[data-stage="scored"] .buzz:disabled { opacity: .45; }
+  #plScore { align-self: center; margin: 6px 0 0; padding: 3px 16px; border-radius: 99px; background: var(--panel); font-size: 15px; font-weight: 700; color: var(--onlight); }
+  #plScore b { font-family: var(--num); font-size: 22px; color: var(--gold); }
+  #plScoreBox { order: 3; margin-top: 8px; border-radius: 12px; background: var(--panel); } #plScoreBox summary { min-height: 46px; display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--onlight); cursor: pointer; }
+  #plScores { display: grid; gap: 5px; padding: 0 10px 12px; } #plScores li { background-color: var(--panel2); }
+  #plResult .answer .at { font-size: min(1em, 26px); } #plArtist { order: 0; }
   #plResult { order: 1; } .buzzwrap { order: 2; } #btnLeave { order: 3; background: transparent; box-shadow: none; color: var(--onlight); margin-bottom: 0; }
   body[data-stage="won"] #plResult { font-size: 38px; padding: 34px 12px; }
   body[data-stage="won"] .buzz, body[data-stage="lost"] .buzz { width: 190px; height: 190px; font-size: 26px; opacity: .5; }
@@ -230,69 +266,119 @@
     .buzzlist li.first .rank, .buzzlist li.is-turn .rank, .buzzlist li.is-win .rank { font-size: 60px; }
     .buzzlist li.first .bname, .buzzlist li.is-turn .bname, .buzzlist li.is-win .bname { font-size: 44px; }
     .buzzlist .turn { font-size: 22px; }
-    .buzzlist li.is-turn .jbtn { flex: none; min-width: 124px; min-height: 72px; font-size: 26px; }
+    .buzzlist li.is-turn { flex-wrap: wrap; } .judge { grid-template-columns: repeat(4, 1fr); } .judge.two { grid-template-columns: 1fr 1fr; }
+    .judge .jbtn { min-height: 72px; font-size: 22px; } .judge .jbtn.artist { font-size: 15px; } .buzzlist .cd { --cd: 92px; } .buzzlist .bpt { font-size: 20px; }
     #buzzEmpty { font-size: 20px; text-align: left; }
     .plist .pname { font-size: 18px; }
   }
   /* 結果に添える答え（曲名／アーティスト） */
   .result .answer { display: block; margin-top: 10px; padding-top: 10px; border-top: 2px solid currentColor; font-size: .8em; line-height: 1.4; }
+  .answer > span { display: block; } .answer > .slash { display: none; } .answer > .aa { font-size: .78em; }
+  .result .pts { display: block; margin-top: 4px; font-size: .55em; line-height: 1.5; }
+  /* 1行に収める文字：はみ出すときは fitLine が文字を縮める */
+  [data-fit] { white-space: nowrap; max-width: 100%; } [data-fit].wrap { white-space: normal; overflow-wrap: anywhere; } [data-fit].cut { overflow: hidden; text-overflow: ellipsis; }
 
-  /* スクリーン表示：遠くから読めるよう、大きさを画面幅に合わせて決める */
-  #scr-screen { max-width: none; padding: 1vw 3vw 16px; display: grid; gap: 1.4vw 2.4vw; grid-template-columns: minmax(0, 1fr) auto;
-                grid-template-areas: "top room" "main main" "leave leave"; }
-  .sc-top { grid-area: top; display: flex; flex-wrap: wrap; align-items: center; gap: .2em .6em; font-weight: 900; line-height: 1.2; }
-  #scQnum { font-size: clamp(28px, 5vw, 110px); white-space: nowrap; }
-  #scState { font-size: clamp(22px, 4.2vw, 92px); padding: .14em .5em; border-radius: .22em; background: var(--panel); }
+  /* スクリーン表示：1画面にぴったり収める。--u は画面の幅と高さの両方から決まる文字と余白の単位。
+       横長 … 左に「いま起きていること」、右に TOP10　　縦長 … 上から順に積み、TOP10 は2列にして下に置く */
+  body[data-scr="scr-screen"] { height: 100vh; height: 100dvh; overflow: hidden; }
+  body[data-scr="scr-screen"] header { position: absolute; top: 0; left: 0; margin: 0; padding: calc(var(--u) * .9) calc(var(--u) * 2.4) 0; }
+  body[data-scr="scr-screen"] .logo { font-size: calc(var(--u) * 1.5); }
+  body[data-scr="scr-screen"] { --u: min(1vw, 1.45vh); }
+  #scr-screen { max-width: none; height: 100%; padding: calc(var(--u) * 1.4) calc(var(--u) * 2.4) calc(var(--u) * .8); display: grid; gap: calc(var(--u) * 1.3) calc(var(--u) * 2);
+                grid-template-columns: minmax(0, 1fr) auto 27vw; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top room room" "main main score" "foot foot foot"; }
+  .sc-top { grid-area: top; min-width: 0; display: flex; align-items: center; gap: calc(var(--u) * 1.6); padding-top: calc(var(--u) * 2.4); font-weight: 900; line-height: 1.2; white-space: nowrap; }
+  #scQnum { font-size: calc(var(--u) * 4.6); } #scState { font-size: calc(var(--u) * 3.4); padding: .16em .6em; border-radius: .24em; background: var(--panel); }
   body[data-stage="open"] #scState, body[data-stage="answer"] #scState { background: #c4231a; color: #fff; }
-  .sc-room { grid-area: room; display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 1.2vw; line-height: 1.1; font-weight: 700; color: var(--onlight); }
-  .sc-label { font-size: clamp(14px, 1.7vw, 36px); align-self: end; } #scCount { font-size: clamp(14px, 1.9vw, 40px); grid-column: 1; align-self: start; }
-  #scCode { grid-column: 2; grid-row: 1 / 3; font-family: var(--num); font-weight: 800; font-size: clamp(34px, 5.6vw, 120px); letter-spacing: .1em; margin-right: -.1em; color: var(--gold); }
-  #scQr { grid-column: 3; grid-row: 1 / 3; width: clamp(104px, 9vw, 230px); }
-  .sc-main { grid-area: main; min-width: 0; }
-  #scResult { text-align: center; background: var(--gold); color: var(--gold-ink); border-radius: 1.4vw; padding: 1.8vw 2vw; margin-bottom: 1.6vw; animation: hit .45s cubic-bezier(.2,1.6,.4,1); }
-  #scResult p { margin: 0; font-weight: 900; line-height: 1.25; overflow-wrap: anywhere; text-wrap: balance; }
-  #scWinner { font-size: clamp(24px, 4vw, 88px); } #scTitle { font-size: clamp(32px, 6.4vw, 140px); } #scTitle.long { font-size: clamp(26px, 3.8vw, 84px); }
-  #scArtist { font-size: clamp(22px, 3.4vw, 76px); }
-  #scTitle:empty, #scArtist:empty { display: none; }
-  #scTitle:not(:empty) { margin-top: .16em; padding-top: .16em; border-top: 3px solid rgba(42,24,0,.35); }
-  #scList { display: grid; grid-template-columns: 1fr; gap: 1vw; }
-  #scList li { margin: 0; padding: .7vw 1.4vw; flex-wrap: nowrap; }
-  #scList .rank { font-size: clamp(24px, 3.4vw, 76px); } #scList .bname { font-size: clamp(22px, 3.2vw, 72px); }
-  #scList li.first, #scList li.is-turn, #scList li.is-win { grid-column: 1 / -1; padding: 1.2vw 2vw; }
-  #scList li.first .rank, #scList li.is-turn .rank, #scList li.is-win .rank { font-size: clamp(38px, 6vw, 130px); }
-  #scList li.first .bname, #scList li.is-turn .bname, #scList li.is-win .bname { font-size: clamp(30px, 5.4vw, 118px); }
-  #scList .turn { font-size: clamp(15px, 2.2vw, 48px); }
-  #btnScreenLeave { grid-area: leave; justify-self: center; width: auto; margin: 4px 0 0; padding: 6px 18px; min-height: 44px; font-size: 14px; background: transparent; box-shadow: none; color: var(--onlight); }
+  .sc-room { grid-area: room; justify-self: end; display: grid; grid-template-columns: auto auto auto; align-items: center; column-gap: calc(var(--u) * 1.4); line-height: 1.15; font-weight: 700; color: var(--onlight); white-space: nowrap; }
+  .sc-label { font-size: calc(var(--u) * 1.6); align-self: end; } #scCount { font-size: calc(var(--u) * 1.8); grid-column: 1; align-self: start; }
+  #scCode { grid-column: 2; grid-row: 1 / 3; font-family: var(--num); font-weight: 800; font-size: calc(var(--u) * 5.4); letter-spacing: .1em; margin-right: -.1em; color: var(--gold); }
+  #scQr { grid-column: 3; grid-row: 1 / 3; width: calc(var(--u) * 10); }
+  .sc-main { grid-area: main; min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: calc(var(--u) * 1.3); }
+  .sc-main > * { flex: none; }
+  /* 答え */
+  #scResult { text-align: center; background: linear-gradient(180deg, #ffd666, var(--gold)); color: var(--gold-ink); border-radius: calc(var(--u) * 1.6); padding: calc(var(--u) * 1.8) calc(var(--u) * 2.4); box-shadow: 0 0 calc(var(--u) * 5) rgba(255,201,64,.35); animation: hit .45s cubic-bezier(.2,1.6,.4,1); }
+  #scResult p { margin: 0; font-weight: 900; line-height: 1.25; }
+  #scWinner { font-size: calc(var(--u) * 4.4); } #scPoints { font-size: calc(var(--u) * 2.3); } #scTitle { font-size: calc(var(--u) * 8); } #scArtist { font-size: calc(var(--u) * 4.4); }
+  #scTitle:empty, #scArtist:empty, #scPoints:empty { display: none; }
+  #scTitle:not(:empty) { margin-top: calc(var(--u) * 1); padding-top: calc(var(--u) * .8); border-top: 3px solid rgba(42,24,0,.35); }
+  /* だれの番か＋残り時間 */
+  #scTurn { display: flex; align-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: calc(var(--u) * 1.6); background: linear-gradient(100deg, #57400d, #2b2012); box-shadow: inset 0 0 0 calc(var(--u) * .35) var(--gold); animation: hit .35s cubic-bezier(.2,1.5,.4,1); }
+  #scTurn .cd { --cd: calc(var(--u) * 21); } #scTurn .who { flex: 1; min-width: 0; }
+  #scTurnLabel { margin: 0; font-size: calc(var(--u) * 2.8); font-weight: 800; color: var(--gold); line-height: 1.4; } #scTurnName { margin: 0; font-size: calc(var(--u) * 8.4); font-weight: 900; line-height: 1.25; }
+  #scArtistGot { margin: 0; font-size: calc(var(--u) * 3); }
+  /* 早押しの順位 */
+  #scList { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; display: grid; grid-template-columns: 1fr 1fr; align-content: start; gap: calc(var(--u) * .9);
+            padding-bottom: calc(var(--u) * 1.4); -webkit-mask-image: linear-gradient(#000 calc(100% - var(--u) * 1.4), transparent); mask-image: linear-gradient(#000 calc(100% - var(--u) * 1.4), transparent); }
+  #scList::-webkit-scrollbar { display: none; }
+  #scList li { margin: 0; padding: calc(var(--u) * .7) calc(var(--u) * 1.4); flex-wrap: nowrap; border-radius: calc(var(--u) * .9); gap: calc(var(--u) * 1); min-width: 0; }
+  #scList .rank, #scList li.first .rank, #scList li.is-turn .rank, #scList li.is-win .rank { font-size: calc(var(--u) * 2.8); line-height: 1.2; min-width: 2em; white-space: nowrap; }
+  #scList .bname, #scList li.first .bname, #scList li.is-turn .bname, #scList li.is-win .bname { flex: 1 1 0; font-size: calc(var(--u) * 2.5); }
+  #scList .nm { display: block; overflow: hidden; } #scList .bname { min-width: 0; } #scList .tag, #scList .turn { display: block; font-size: calc(var(--u) * 1.5); line-height: 1.3; white-space: nowrap; } #scList .bpt { font-size: calc(var(--u) * 1.7); }
+  #scList li.first:not(.is-turn):not(.is-win) { background: var(--panel2); color: var(--ivory); }
+  /* TOP10 */
+  .sc-score { grid-area: score; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: calc(var(--u) * 1.2); border-radius: calc(var(--u) * 1.6); background: rgba(13,10,18,.72); box-shadow: inset 0 0 0 1px var(--line); }
+  .sc-score h3 { flex: none; margin: 0 0 calc(var(--u) * .8); font-size: calc(var(--u) * 2.4); line-height: 1.2; color: var(--gold); text-align: center; letter-spacing: .08em; }
+  #scTop { flex: 1; min-height: 0; display: grid; grid-template-rows: repeat(10, minmax(0, 1fr)); gap: calc(var(--u) * .5); font-size: calc(var(--u) * 2.1); }
+  #scTop li { padding: 0 .6em; } #scTop .spt { font-size: 1.15em; }
+    #btnScreenLeave { grid-area: foot; justify-self: center; align-self: center; width: auto; margin: 0; padding: 6px 18px; min-height: 44px; font-size: 14px; background: transparent; box-shadow: none; color: var(--onlight); }
   /* スクリーンから曲を流すときの連携と状態。退出ボタンと同じ段の左隅に置き、順位や答えには重ねない */
   .scsp { font-size: 12px; line-height: 1.5; color: var(--onlight); }
   .scsp p { margin: 0; overflow-wrap: anywhere; } .scsp .scsp-note { color: var(--dim); }
   .scsp button { font-family: inherit; font-size: 12px; min-height: 32px; padding: 4px 12px; margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel2); color: var(--ivory); cursor: pointer; }
   #scSpJoin { font-size: 14px; background: var(--panel); border-radius: 14px; padding: 14px; margin-top: 20px; }
   #scSpJoin button { display: block; width: 100%; font-size: 16px; font-weight: 700; min-height: 50px; margin: 8px 0; }
-  #scSp { grid-column: 1 / -1; justify-self: start; }
-  @media (min-width: 900px) { #scSp { align-self: end; width: 34vw; margin-top: calc(-1.4vw - 48px); } }
+  #scSp { grid-area: foot; justify-self: start; align-self: center; max-width: 38vw; display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; } #scSp button { margin: 2px 0; }
   /* 待機中は、参加しやすいよう部屋コードを主役にする */
-  body[data-stage="waiting"] #scr-screen { grid-template-areas: "top top" "room room" "main main" "leave leave"; }
-  body[data-stage="waiting"] .sc-room { grid-template-columns: auto auto; grid-template-rows: 1fr auto auto 1fr; justify-content: center; column-gap: 4vw; text-align: center; padding: 3vh 0; }
+  body[data-stage="waiting"] #scr-screen { grid-template-areas: "top top top" "room room score" "foot foot foot"; }
+  body[data-stage="waiting"] .sc-main { display: none; }
+  body[data-stage="waiting"] .sc-room { justify-self: center; align-self: center; grid-template-columns: auto auto; grid-template-rows: 1fr auto auto 1fr; column-gap: calc(var(--u) * 3); text-align: center; }
   body[data-stage="waiting"] .sc-label { grid-area: 1 / 1; } body[data-stage="waiting"] #scCount { grid-area: 4 / 1; }
-  body[data-stage="waiting"] #scQr { grid-area: 1 / 2 / 5 / 3; width: min(27vw, 58vh); }
-  body[data-stage="waiting"] .sc-label, body[data-stage="waiting"] #scCount { font-size: clamp(20px, 3.2vw, 72px); }
-  body[data-stage="waiting"] #scCode { grid-area: 2 / 1 / 4 / 2; font-size: clamp(72px, 17vw, 360px); justify-self: auto; }
+  body[data-stage="waiting"] .sc-label, body[data-stage="waiting"] #scCount { font-size: calc(var(--u) * 3.2); }
+  body[data-stage="waiting"] #scCode { grid-area: 2 / 1 / 4 / 2; font-size: calc(var(--u) * 12.5); }
+  body[data-stage="waiting"] #scQr { grid-area: 1 / 2 / 5 / 3; width: calc(var(--u) * 27); }
   /* 受付中でまだ誰も押していない間は、合図を画面いっぱいに出す */
-  body[data-stage="open"] #scr-screen { grid-template-columns: minmax(0, 1fr); grid-template-areas: "room" "top" "main" "leave"; }
-  body[data-stage="open"] .sc-room { justify-content: end; }
-  body[data-stage="open"] .sc-top { display: block; text-align: center; padding: 5vh 0; }
-  body[data-stage="open"] .sc-top span { display: block; }
-  body[data-stage="open"] #scState { font-size: clamp(34px, 9.6vw, 210px); padding: .25em .1em; margin-top: .12em; animation: hit .35s cubic-bezier(.2,1.5,.4,1); }
-  /* QRの分だけ順位が下がらないよう、右上の空いている所へ持ち上げる（待機中は大きく出すのでそのまま） */
-  @media (min-width: 600px) { body:not([data-stage="waiting"]) #scQr { margin-top: -30px; } }
-  @media (min-width: 700px) { #scList { grid-template-columns: 1fr 1fr; } }
-  @media (max-width: 599px) {
-    #scr-screen { grid-template-columns: minmax(0, 1fr); grid-template-areas: "room" "top" "main" "leave"; gap: 12px; padding: 14px 16px 24px; }
-    body[data-stage="waiting"] #scr-screen { grid-template-areas: "top" "room" "main" "leave"; }
-    .sc-room { justify-content: space-between; } #scCode { justify-self: end; } #scList { gap: 8px; } #scList li { padding: 9px 12px; }
-    body[data-stage="waiting"] .sc-room { grid-template-columns: auto; grid-template-rows: none; } body[data-stage="waiting"] #scQr { grid-area: auto; justify-self: center; width: 200px; margin-top: 10px; }
-    #scResult { padding: 16px 12px; border-radius: 14px; margin-bottom: 14px; }
+  body[data-stage="open"] #scr-screen { grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "room room room" "top top score" "main main score" "foot foot foot"; }
+  body[data-stage="open"] .sc-top { flex-direction: column; justify-content: center; padding: 0; text-align: center; gap: calc(var(--u) * 1); }
+  body[data-stage="open"] #scQnum { font-size: calc(var(--u) * 7); }
+  body[data-stage="open"] #scState { width: 100%; font-size: calc(var(--u) * 8.4); padding: .4em .1em; border-radius: calc(var(--u) * 1.6); box-shadow: 0 0 calc(var(--u) * 6) rgba(255,61,46,.45); animation: hit .35s cubic-bezier(.2,1.5,.4,1); }
+  body[data-stage="closed"] .sc-score { display: none; }
+  /* 正解：答えは画面の幅いっぱいに出し、その下に順位と TOP10（2列）を並べる */
+  @media (min-aspect-ratio: 1001/1000) {
+    body[data-stage="correct"] #scr-screen { grid-template-columns: minmax(0, 1fr) calc(27vw - var(--u) * 2) 27vw; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top room room" "res res res" "list score score" "foot foot foot"; }
+    body[data-stage="correct"] .sc-main { display: contents; } body[data-stage="correct"] #scResult { grid-area: res; } body[data-stage="correct"] #scList { grid-area: list; grid-template-columns: 1fr; }
+    body[data-stage="correct"] #scTop { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, minmax(0, 1fr)); grid-auto-flow: column; column-gap: calc(var(--u) * .8); }
+    body[data-stage="correct"] .sc-score { padding: calc(var(--u) * .8) calc(var(--u) * 1.2); } body[data-stage="correct"] .sc-score h3 { margin-bottom: calc(var(--u) * .4); font-size: calc(var(--u) * 2); }
+  }
+  @media (max-aspect-ratio: 1/1) {
+    body[data-scr="scr-screen"] { --u: min(1.9vw, 1.18vh); }
+    #scr-screen, body[data-stage="open"] #scr-screen { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto auto auto; grid-template-areas: "room" "top" "main" "score" "leave" "sp"; }
+    body[data-stage="open"] #scr-screen { grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; }
+    body[data-stage="waiting"] #scr-screen { grid-template-rows: auto minmax(0, 1fr) auto auto auto; row-gap: var(--u); grid-template-areas: "top" "room" "score" "leave" "sp"; }
+    .sc-room { justify-self: stretch; padding-top: calc(var(--u) * 2); grid-template-columns: 1fr auto auto; } .sc-top { padding-top: 0; } body[data-stage="waiting"] .sc-top { padding-top: calc(var(--u) * 2.6); }
+    body[data-stage="waiting"] .sc-room { padding: 0; grid-template-columns: auto; grid-template-rows: none; } body[data-stage="waiting"] #scQr { grid-area: auto; justify-self: center; width: min(calc(var(--u) * 26), calc(100vh - var(--u) * 62 - 104px)); margin-top: calc(var(--u) * 1); }
+    body[data-stage="waiting"] .sc-label, body[data-stage="waiting"] #scCode, body[data-stage="waiting"] #scCount { grid-area: auto; }
+    #scResult { padding: calc(var(--u) * 1.6); } #scTitle { font-size: calc(var(--u) * 6); } #scArtist, #scWinner { font-size: calc(var(--u) * 3.8); }
+    #scTurn { gap: calc(var(--u) * 2); padding: calc(var(--u) * 1.6); } #scTurn .cd { --cd: calc(var(--u) * 17); } #scTurnName { font-size: calc(var(--u) * 6); }
+    #scTop { flex: none; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(5, auto); grid-auto-flow: column; } #scTop li { padding: .12em .5em; }
+    body[data-stage="open"] #scState { font-size: calc(var(--u) * 6.4); }
+    #scList li { padding: calc(var(--u) * .5) calc(var(--u) * 1); gap: calc(var(--u) * .7); } #scList .rank, #scList li.first .rank, #scList li.is-turn .rank, #scList li.is-win .rank { font-size: calc(var(--u) * 2.4); min-width: 1.7em; }
+    #scTop li { gap: .3em; } #scTop .srank { min-width: 1.2em; }
+    #btnScreenLeave { grid-area: leave; min-height: 36px; padding: 2px 18px; } #scSp { grid-area: sp; max-width: none; justify-self: center; justify-content: center; text-align: center; font-size: 11px; }
+  }
+  /* 縦長のタブレット：上は「問題と状態｜部屋コード」、下は「連携｜退出」を1段にまとめ、順位の場所を広げる */
+  @media (max-aspect-ratio: 1/1) and (min-width: 600px) {
+    #scr-screen { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "top room" "main main" "score score" "sp leave"; }
+    body[data-stage="open"] #scr-screen { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto auto; grid-template-areas: "room room" "top top" "main main" "score score" "sp leave"; }
+    body[data-stage="waiting"] #scr-screen { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "top top" "room room" "score score" "sp leave"; }
+    body:not([data-stage="open"]):not([data-stage="waiting"]) .sc-top { flex-direction: column; align-items: flex-start; gap: calc(var(--u) * .4); padding-top: calc(var(--u) * 2.4); }
+    body:not([data-stage="open"]):not([data-stage="waiting"]) .sc-room { grid-template-columns: auto auto; column-gap: calc(var(--u) * 1.4); text-align: right; padding: 0; }
+    body:not([data-stage="open"]):not([data-stage="waiting"]) #scCode { grid-area: 1 / 1 / 3 / 2; align-self: start; } body:not([data-stage="open"]):not([data-stage="waiting"]) #scCount { grid-area: 2 / 1; align-self: end; }
+    body:not([data-stage="open"]):not([data-stage="waiting"]) .sc-label { display: none; } body:not([data-stage="open"]):not([data-stage="waiting"]) #scQr { grid-column: 2; }
+    #scSp { justify-self: start; justify-content: flex-start; text-align: left; }
+  }
+  /* 横向きのスマホのように背が低いときは、1画面に詰め込まず縦に送れるようにする */
+  @media (max-height: 480px) {
+    body[data-scr="scr-screen"] { height: auto; overflow: visible; --u: 1vw; } #scr-screen { height: auto; min-height: 100vh; } #scTop, body[data-stage="correct"] #scTop { grid-auto-rows: auto; } #scTop li { padding: .2em .6em; } #scSp { grid-area: auto; grid-column: 1 / -1; max-width: none; }
   }
   /* 横向きのスマホ：ボタンを画面に収める */
   @media (max-height: 480px) and (orientation: landscape) {
@@ -413,9 +499,12 @@
   <div class="sc-top"><span id="scQnum">第1問</span><span id="scState">待機中</span></div>
   <div class="sc-room"><span class="sc-label">部屋コード</span><span id="scCode">----</span><span id="scCount">参加者 0人</span><div id="scQr" class="qr"></div></div>
   <div class="sc-main">
-    <div id="scResult" class="hidden"><p id="scWinner"></p><p id="scTitle"></p><p id="scArtist"></p></div>
+    <div id="scResult" class="hidden"><p id="scWinner" data-fit></p><p id="scPoints" data-fit></p><p id="scTitle" data-fit></p><p id="scArtist" data-fit></p></div>
+    <div id="scTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div><div class="who"><p id="scTurnLabel">🎤 回答中</p><p id="scTurnName" data-fit></p></div></div>
+    <p id="scArtistGot" class="gotline hidden" data-fit></p>
     <ol id="scList" class="buzzlist"></ol>
   </div>
+  <div class="sc-score"><h3>🏆 TOP10</h3><ol id="scTop" class="scores"></ol></div>
   <button id="btnScreenLeave" class="bigbtn sub">スクリーン表示を終わる</button>
   <div id="scSp" class="scsp">
     <p data-scsp="state"></p>
@@ -437,9 +526,11 @@
   </div>
   <button id="hostNow" class="nowplaying hidden"></button>
   <div id="hostResult" class="result hidden"></div>
+  <p id="hostArtist" class="gotline hidden" data-fit></p>
   <h3>早押しランキング</h3>
   <ol id="buzzList" class="buzzlist"></ol>
   <p id="buzzEmpty" class="small">まだ誰も押していません</p>
+  <div class="h-score"><h3>🏆 スコア</h3><ol id="hostScores" class="scores"></ol></div>
   </div>
   <div class="h-audio">
   <div class="srcsel" role="group" aria-label="音源">
@@ -502,9 +593,13 @@
 <!-- プレイヤー画面 -->
 <section id="scr-player" class="scr hidden">
   <div class="hrow"><span id="plQnum">第1問</span><span id="plRoom">部屋 ----</span></div>
+  <div id="plScore">あなたの得点 <b id="plPoint">0</b>点</div>
   <div id="plStatus" class="statebox">待機中…先生の合図を待ってね</div>
+  <p id="plArtist" class="gotline hidden" data-fit></p>
+  <div id="plTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div></div>
   <div class="buzzwrap"><span id="buzzRing" class="ring" aria-hidden="true"></span><button id="buzzBtn" class="buzz" disabled>早押し！</button></div>
   <div id="plResult" class="result hidden"></div>
+  <details id="plScoreBox"><summary>🏆 みんなのスコアを見る</summary><ol id="plScores" class="scores"></ol></details>
   <button id="btnLeave" class="bigbtn sub">退室する</button>
 </section>
 
@@ -1635,7 +1730,7 @@ function spotifyWatchBuzzes(){
     autoPause(Object.keys(S.buzzes).length > n);
   }
 }
-function waitingCount(){ return sortedBuzzes().filter(b => !(S.locked || {})[b.pid]).length; } // 早押しして、まだ不正解になっていない人数
+function waitingCount(){ return sortedBuzzes().filter(b => !isOut(b.pid)).length; } // 早押しして、まだ不正解になっていない人数
 /* 不正解で待っている人がいなくなったら、次の早押しでまた止められるようにする。
    減ったときだけ反映する（「次の問題へ」でロックアウトが先に消えても、早押しが増えたと見なさない） */
 function watchLocked(){
@@ -1689,7 +1784,7 @@ let role = null;           // "host" | "player" | "screen"（見るだけ）
 let roomCode = null;
 let myPid = null;
 let myName = "";
-let S = { meta: null, players: {}, buzzes: {}, locked: {} }; // 監視中の部屋の状態
+let S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() }; // loaded は届いた種類。 監視中の部屋の状態
 let buzzSent = false;      // この問題で自分が押したか（ローカルガード）
 let prevBuzzPids = new Set(), prevState = null;
 
@@ -1698,16 +1793,110 @@ function sortedBuzzes(){
     .sort((a, b) => (a.at - b.at) || (a.pid < b.pid ? -1 : 1));
 }
 function currentAnswerer(){
-  const lk = S.locked || {};
-  return sortedBuzzes().find(b => !lk[b.pid]) || null;
+  return sortedBuzzes().find(b => !isOut(b.pid)) || null;
 }
+/* この問題ではもう答えられない人か（不正解、またはアーティストだけ正解してロックされた人） */
+function gotArtist(pid){ const a = S.meta && S.meta.artist; return !!a && a.pid === pid; }
+function isOut(pid){ return !!(S.locked || {})[pid] || gotArtist(pid); }
+
+/* ---------- 得点 ----------
+   meta/scores/{pid} に合計点、meta/scoreNames/{pid} に名前を持つ（退室や通信切れで players から消えても、点数と名前を残すため）。
+   書くのはホストだけで、必ず update による部分更新にする */
+const POINTS = { ok: 3, title: 2, artist: 1 };
+function scoreOf(pid){ return ((S.meta && S.meta.scores) || {})[pid] || 0; }
+function scoreRows(){ // 点数の高い順。同点は pid 順（部屋を開いている間変わらない）で並べ、順位は同じにする
+  const pl = S.players || {}, names = (S.meta && S.meta.scoreNames) || {}, pids = new Set([...Object.keys(pl), ...Object.keys((S.meta && S.meta.scores) || {})]);
+  const rows = [...pids].map(pid => ({ pid, name: (pl[pid] && pl[pid].name) || names[pid] || "", pt: scoreOf(pid) })).sort((a, b) => (b.pt - a.pt) || (a.pid < b.pid ? -1 : 1));
+  rows.forEach((x, i) => { x.rank = i && rows[i - 1].pt === x.pt ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
+function renderScores(id, max){
+  $(id).innerHTML = scoreRows().slice(0, max).map(x => "<li class=\"" + (x.pt && x.rank <= 3 ? "r" + x.rank : "") + (x.pid === myPid ? " me" : "") + "\"><span class=\"srank\">" + (x.pt ? x.rank : "–") +
+    "</span><span class=\"sname\" data-fit=\"name\">" + esc(x.name) + "</span><span class=\"spt\">" + x.pt + "<small>点</small></span></li>").join("");
+}
+const scoreTag = pid => "<span class=\"bpt\">" + scoreOf(pid) + "点</span>";
+/* アーティストだけ正解された問題で、その内容を出す（曲名はまだ出さない） */
+function renderArtist(id){
+  const a = S.meta && S.meta.state === "open" && S.meta.artist, el = $(id);
+  el.textContent = a ? "🎵 " + (a.text ? "アーティスト：" + a.text + "（正解・1点）" : "アーティスト正解（1点） " + a.name + " さん") : "";
+  el.classList.toggle("hidden", !a);
+}
+function pointsText(meta){ // 結果に添える得点の内訳
+  if (!meta.winPoints) return "";
+  return (meta.winPoints === 3 ? "大正解 ＋3点" : "曲名正解 ＋2点") + (meta.artist ? "　アーティスト " + meta.artist.name + " さん ＋1点" : "");
+}
+function addPoints(el, meta){
+  const tx = pointsText(meta); if (!tx) return;
+  const s = document.createElement("span");
+  s.className = "pts"; s.textContent = tx;
+  el.appendChild(s);
+}
+
+/* ---------- 10秒カウント ----------
+   回答権が決まるたびに、ホストが meta/turn に { pid, at: サーバー時刻, sec: 10 } を書く（期限は at + sec）。
+   どの画面も、自分の時計とサーバーのずれ（.info/serverTimeOffset）を直して残りを出す。0 になっても何も書かず、回答権も動かさない */
+const TURN_SEC = 10;
+let clockOffset = 0;
+let turnTried = "", turnTriedAt = 0;             // 書けなかったとき、同じ内容を続けざまに書き直さないため
+let turnSyncing = false;
+const newTurn = pid => pid ? { pid, at: TS(), sec: TURN_SEC } : null;
+function syncTurn(){ // ホストだけ：いまの回答者と meta/turn が食い違っていたら書き直す。1回の更新で届く複数の通知が済んでから見る
+  if (role !== "host" || turnSyncing) return;
+  turnSyncing = true;
+  Promise.resolve().then(() => {
+    turnSyncing = false;
+    if (role !== "host" || !S.meta || !["buzzes", "locked"].every(k => S.loaded.has(k))) return; // 入り直した直後、早押しが届く前に「回答者なし」と見なさない
+    const ans = S.meta.state === "open" ? currentAnswerer() : null, want = ans ? ans.pid : "", have = S.meta.turn ? S.meta.turn.pid : "";
+    if (want === have) { turnTried = ""; return; }
+    const key = S.meta.qnum + "/" + want;
+    if (turnTried === key && Date.now() - turnTriedAt < 3000) return;
+    turnTried = key; turnTriedAt = Date.now();
+    roomRef().child("meta").update({ turn: newTurn(want) }).catch(() => {});
+  });
+}
+function turnTick(){
+  const tn = S.meta && S.meta.state === "open" && S.meta.turn;
+  if (!role || !tn) return;
+  const sec = tn.sec || TURN_SEC, left = Math.max(0, Math.min(sec, (tn.at + sec * 1000 - Date.now() - clockOffset) / 1000)), n = String(Math.ceil(left));
+  document.querySelectorAll("[data-cd]").forEach(el => {
+    const b = el.querySelector("b"), i = el.querySelector("i"), over = left <= 0;
+    el.style.setProperty("--p", (left / sec * 100).toFixed(1));
+    if (b.textContent !== n) b.textContent = n;
+    if ((i.textContent !== "") !== over) i.textContent = over ? "時間切れ" : "";
+    el.classList.toggle("hurry", left <= 3); el.classList.toggle("over", over);
+  });
+}
+setInterval(turnTick, 100);
+const CD_HTML = "<div class=\"cd\" data-cd><b></b><i></i></div>";
+
+/* ---------- 1行に収める ----------
+   data-fit の付いた要素が幅からはみ出したら、文字を縮めて1行にする。8px でも入らないときだけ、読める大きさで折り返す（切り捨てない）。
+   一覧の中の名前（data-fit="name"）は行の高さをそろえるため折り返さず、入らない分を「…」にする */
+function fitLine(el){
+  el.classList.remove("wrap", "cut"); el.style.fontSize = el.style.letterSpacing = "";
+  const w = el.clientWidth;
+  if (!w || el.scrollWidth <= w) return;
+  let size = parseFloat(getComputedStyle(el).fontSize);
+  for (let i = 0; i < 6 && el.scrollWidth > el.clientWidth && size > 8; i++) {
+    size = Math.max(8, Math.floor(size * Math.min(.99, el.clientWidth / el.scrollWidth) * 10) / 10);
+    el.style.fontSize = size + "px";
+    if (size < 14) el.style.letterSpacing = "-.04em";
+  }
+  if (el.scrollWidth <= el.clientWidth) return;
+  if (el.dataset.fit === "name") el.classList.add("cut");
+  else { el.classList.add("wrap"); el.style.fontSize = "13px"; el.style.letterSpacing = ""; }
+}
+function fitAll(){ document.querySelectorAll("[data-fit]").forEach(fitLine); }
+window.addEventListener("resize", fitAll);
 
 /* 結果の表示に答え（♪ 曲名／アーティスト名）を添える。答えがないとき（プレイリストを使っていないとき）は何もしない */
 function addAnswer(el, meta){
   if (!meta.answerTitle) return;
   const s = document.createElement("span");
   s.className = "answer";
-  s.textContent = "♪ " + meta.answerTitle + (meta.answerArtist ? "／" + meta.answerArtist : "");
+  const put = (cls, tx, fit) => { const x = document.createElement("span"); x.className = cls; x.textContent = tx; if (fit) x.dataset.fit = ""; s.appendChild(x); };
+  put("at", "♪ " + meta.answerTitle, true);
+  if (meta.answerArtist) { put("slash", "／"); put("aa", meta.answerArtist, true); } // 曲名とアーティスト名を1行ずつに分ける
   el.appendChild(s);
 }
 
@@ -1763,22 +1952,25 @@ function hostRender(){
   const res = $("hostResult");
   if (meta.state === "judged" && meta.winnerName) {
     res.textContent = "🎉 " + meta.winnerName + " さん正解！";
-    addAnswer(res, meta);
+    addPoints(res, meta); addAnswer(res, meta);
     res.classList.remove("hidden");
   } else { res.textContent = ""; res.classList.add("hidden"); }
   // 早押しランキング
   const ans = currentAnswerer();
   $("buzzList").innerHTML = buzzes.map((b, i) => {
-    const isLocked = !!locked[b.pid], isTurn = ans && ans.pid === b.pid && meta.state === "open";
-    return "<li class=\"" + (i === 0 && !isLocked ? "first" : "") + (isLocked ? " locked" : "") + "\">" +
+    const got = gotArtist(b.pid), isLocked = !!locked[b.pid] && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open";
+    const jb = (k, label, pt) => "<button class=\"jbtn " + k + "\" data-judge=\"" + k + "\" data-pid=\"" + b.pid + "\">" + label + "<small>" + pt + "点</small></button>";
+    return "<li class=\"" + (i === 0 && !isLocked && !got ? "first" : "") + (isLocked ? " locked" : "") + (got ? " got" : "") + "\">" +
       "<span class=\"rank\">" + (i + 1) + "位</span>" +
-      "<span class=\"bname\">" + esc(b.name) + (isLocked ? "（不正解）" : "") + (isTurn ? " <span class=\"turn\">🎤 回答中</span>" : "") + "</span>" +
-      (meta.state === "open" && !isLocked
-        ? "<button class=\"jbtn ok\" data-judge=\"ok\" data-pid=\"" + b.pid + "\">正解</button>" +
-          "<button class=\"jbtn ng\" data-judge=\"ng\" data-pid=\"" + b.pid + "\">不正解</button>" : "") +
+      "<span class=\"bname\">" + esc(b.name) + (isLocked ? "（不正解）" : got ? "（アーティスト正解 ＋1点）" : "") + (isTurn ? " <span class=\"turn\">🎤 回答中</span>" : "") + "</span>" +
+      scoreTag(b.pid) +
+      (isTurn ? CD_HTML + (meta.artist
+        ? "<div class=\"judge two\">" + jb("title", "曲のみ正解", 2) + jb("ng", "不正解", 0) + "</div>"
+        : "<div class=\"judge\">" + jb("ok", "大正解", 3) + jb("title", "曲のみ正解", 2) + jb("artist", "アーティストのみ正解", 1) + jb("ng", "不正解", 0) + "</div>") : "") +
       "</li>";
   }).join("");
   $("buzzEmpty").style.display = buzzes.length ? "none" : "";
+  renderArtist("hostArtist"); renderScores("hostScores");
   // 参加者
   $("playerList").innerHTML = Object.keys(players).map(pid =>
     "<li><span class=\"pname\">" + esc(players[pid].name) + "</span>" +
@@ -1800,7 +1992,7 @@ async function hostStart(){
   try {
     const opening = roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null });
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null });
     if (playNext) audio().playNext(false, true); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
     await opening;
   } catch (e) {}
@@ -1816,40 +2008,48 @@ async function hostNext(){
     await roomRef().update({
       ...clearPaths(S, ["buzzes", "locked"]),
       "meta/state": "waiting", "meta/qnum": q, "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null
     });
   } catch (e) {}
 }
-let judgedQnum = null; // 「正解」を処理した問題番号（部屋に入るたびに enterHost で消す）
-async function hostJudge(pid, ok){
-  const b = (S.buzzes || {})[pid]; if (!b) return;
-  const wasOpen = !!S.meta && S.meta.state === "open";
-  if (ok) { // 「正解」の連打で曲が2つ進まないように、通信を待つ前に問題番号を記録し、同じ問題の2回目は何もしない
-    const q = S.meta && S.meta.qnum;
+let judgedQnum = null; // 正解を処理して終わりにした問題番号（部屋に入るたびに enterHost で消す）
+/* 判定。kind は "ok"（大正解 3点）／"title"（曲のみ正解 2点）／"artist"（アーティストのみ正解 1点）／"ng"（不正解）。
+   ok と title はその問題を終わりにする。artist と ng はその人をロックして、次の順位の人へ移る（いなければ曲の続きを流す） */
+async function hostJudge(pid, kind){
+  const b = (S.buzzes || {})[pid], ans = currentAnswerer(), meta = S.meta;
+  if (!b || !meta || meta.state !== "open" || !ans || ans.pid !== pid) return;
+  if (meta.artist && (kind === "ok" || kind === "artist")) return; // アーティストの点はもう入っている
+  const q = meta.qnum, done = kind === "ok" || kind === "title";
+  if (done) { // 連打で曲が2つ進まないように、通信を待つ前に問題番号を記録し、同じ問題の2回目は何もしない
     if (judgedQnum === q) return;
     judgedQnum = q;
   }
+  const gain = POINTS[kind] ? { ["scores/" + pid]: firebase.database.ServerValue.increment(POINTS[kind]), ["scoreNames/" + pid]: b.name } : {};
   try {
-    if (ok) {
-      const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name,
+    if (done) {
+      const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name, winPoints: POINTS[kind], turn: null, ...gain,
         ...(spAnswerTrack ? { answerTitle: spAnswerTrack.name, answerArtist: spAnswerTrack.artist } : {}) });
-      if (wasOpen) try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open"); } catch (e) {} // 書き込みを待たずに流す。流せなくても判定はそのまま進める
+      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open"); } catch (e) {} // 書き込みを待たずに流す。流せなくても判定はそのまま進める
       await writing;
-      if (wasOpen) spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
+      spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
     }
     else {
-      const q = S.meta && S.meta.qnum, writing = roomRef().child("locked/" + pid).set(true);
-      const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(b => b.pid !== pid && !(S.locked || {})[b.pid]);
-      if (wasOpen && nobody()) try { resumeAfterJudge(nobody); } catch (e) {}
+      const next = sortedBuzzes().find(x => x.pid !== pid && !isOut(x.pid)), up = { ["locked/" + pid]: true, "meta/turn": newTurn(next && next.pid) };
+      if (kind === "artist") up["meta/artist"] = { pid, name: b.name, ...(spAnswerTrack && spAnswerTrack.artist ? { text: spAnswerTrack.artist } : {}) };
+      Object.keys(gain).forEach(k => { up["meta/" + k] = gain[k]; });
+      const writing = roomRef().update(up);
+      const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(x => x.pid !== pid && !isOut(x.pid));
+      if (nobody()) try { resumeAfterJudge(nobody); } catch (e) {}
       await writing;
     }
-  } catch (e) { if (ok) judgedQnum = null; } // 書き込めなかったときは、もう一度「正解」を押せるように戻す
+  } catch (e) { if (done) judgedQnum = null; } // 書き込めなかったときは、もう一度押せるように戻す
 }
 async function hostKick(pid){
   try {
     await roomRef().child("players/" + pid).remove();
     await roomRef().child("buzzes/" + pid).remove();
     await roomRef().child("locked/" + pid).remove();
+    await roomRef().child("meta").update({ ["scores/" + pid]: null, ["scoreNames/" + pid]: null });
   } catch (e) {}
 }
 async function hostCloseRoom(){
@@ -1911,7 +2111,7 @@ async function leaveRoom(){
 function doBuzz(){
   if (buzzSent) return;                       // 二重タップ防止（ローカル）
   if (!S.meta || S.meta.state !== "open") return;
-  if ((S.locked || {})[myPid]) return;
+  if (isOut(myPid)) return;
   buzzSent = true;
   $("buzzBtn").disabled = true;
   if (navigator.vibrate) navigator.vibrate(60);
@@ -1923,24 +2123,31 @@ function doBuzz(){
 }
 function playerRender(){
   const meta = S.meta;
-  if (!meta) { $("plStatus").textContent = "部屋が閉じられました"; $("buzzBtn").disabled = true; return; }
+  if (!meta) { ["plTurn", "plArtist"].forEach(id => $(id).classList.add("hidden")); $("plStatus").textContent = "部屋が閉じられました"; $("buzzBtn").disabled = true; return; }
   const buzzes = sortedBuzzes(), locked = S.locked || {};
   const myBuzzIdx = buzzes.findIndex(b => b.pid === myPid);
   if (myBuzzIdx < 0 && meta.state === "waiting") buzzSent = false;
   $("plQnum").textContent = "第" + (meta.qnum || 1) + "問";
-  const st = $("plStatus"), btn = $("buzzBtn"), res = $("plResult");
+  const st = $("plStatus"), btn = $("buzzBtn"), res = $("plResult"), turn = currentAnswerer();
+  $("plPoint").textContent = scoreOf(myPid);
+  renderScores("plScores"); renderArtist("plArtist");
+  $("plTurn").classList.toggle("hidden", !(meta.state === "open" && turn && turn.pid === myPid));
   btn.classList.remove("ready");
   if (meta.state === "judged") {
     btn.disabled = true;
     const win = meta.winnerId === myPid;
     st.textContent = "判定ずみ"; st.className = "statebox";
     res.textContent = win ? "🎉 せいかい！おめでとう！" : "🎉 " + (meta.winnerName || "") + " さんの正解でした";
-    addAnswer(res, meta);
+    addPoints(res, meta); addAnswer(res, meta);
     res.className = "result" + (win ? "" : " lose");
     res.classList.remove("hidden");
     return;
   }
   res.textContent = ""; res.classList.add("hidden");
+  if (gotArtist(myPid)) {
+    st.textContent = "🎵 アーティスト正解！1点が入りました。曲名はほかの人が答えます";
+    st.className = "statebox"; btn.disabled = true; return;
+  }
   if (locked[myPid]) {
     st.textContent = "❌ この問題は不正解でした。次の問題を待ってね";
     st.className = "statebox"; btn.disabled = true; return;
@@ -1979,8 +2186,9 @@ async function joinScreen(){
     myPid = null; roomCode = code; role = "screen";
     attachRoom();
     S.meta = snap.val(); // 監視の最初の通知が届くまでの間も、いまの状態を出す
-    screenRender();
     show("scr-screen");
+    screenRender();
+    fitAll();
   } catch (e) {
     showConnError(msg, "表示できませんでした", stage, e);
   } finally { clearTimeout(slow); $("btnScreenJoin").disabled = false; }
@@ -1996,14 +2204,18 @@ function screenRender(){
   const title = judged && meta.answerTitle ? meta.answerTitle : "";
   $("scWinner").textContent = judged ? "🎉 " + (meta.winnerName || "") + " さん正解！" : "";
   $("scTitle").textContent = title ? "♪ " + title : "";
-  $("scTitle").classList.toggle("long", title.length > 16);
   $("scArtist").textContent = title && meta.answerArtist ? meta.answerArtist : "";
+  $("scPoints").textContent = judged ? pointsText(meta) : "";
   $("scResult").classList.toggle("hidden", !judged);
-  const ans = currentAnswerer();
+  const ans = currentAnswerer(), answering = !!meta && meta.state === "open" && !!ans;
+  $("scTurn").classList.toggle("hidden", !answering);
+  $("scTurnName").textContent = answering ? ans.name : "";
+  renderArtist("scArtistGot"); renderScores("scTop", 10);
   $("scList").innerHTML = (meta ? sortedBuzzes() : []).map((b, i) => {
-    const isLocked = !!locked[b.pid], isTurn = ans && ans.pid === b.pid && meta.state === "open";
-    return "<li class=\"" + (isLocked ? "locked" : i === 0 ? "first" : "") + "\"><span class=\"rank\">" + (i + 1) + "位</span>" +
-      "<span class=\"bname\">" + esc(b.name) + (isLocked ? "（不正解）" : "") + (isTurn ? " <span class=\"turn\">🎤 回答中</span>" : "") + "</span></li>";
+    const got = gotArtist(b.pid), isLocked = !!locked[b.pid] && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open";
+    return "<li class=\"" + (got ? "got" : isLocked ? "locked" : i === 0 ? "first" : "") + "\"><span class=\"rank\">" + (i + 1) + "位</span>" +
+      "<span class=\"bname\"><span class=\"nm\" data-fit=\"name\">" + esc(b.name) + "</span>" + (isLocked || got ? "<span class=\"tag\" data-fit=\"name\">" + (got ? "（アーティスト正解 ＋1点）" : "（不正解）") + "</span>" : "") +
+      (isTurn ? "<span class=\"turn\">🎤 回答中</span>" : "") + "</span>" + scoreTag(b.pid) + "</li>";
   }).join("");
 }
 function leaveScreen(){ unlistenAll(); roomCode = null; role = null; show("scr-role"); }
@@ -2050,12 +2262,14 @@ function scSpButton(){
 
 /* ================= 部屋の監視（共通） ================= */
 function attachRoom(){
-  S = { meta: null, players: {}, buzzes: {}, locked: {} };
-  const render = () => { if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); };
+  S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() };
+  const render = () => { if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); };
+  const off = db.ref(".info/serverTimeOffset"), offCb = off.on("value", s => { clockOffset = s.val() || 0; });
+  listeners.push({ ref: off, cb: offCb });
   listen("meta", v => { S.meta = v; render(); });
   listen("players", v => { S.players = v || {}; render(); });
-  listen("buzzes", v => { S.buzzes = v || {}; if (role === "player") buzzSent = !!S.buzzes[myPid]; spotifyWatchBuzzes(); render(); });
-  listen("locked", v => { S.locked = v || {}; watchLocked(); render(); });
+  listen("buzzes", v => { S.buzzes = v || {}; S.loaded.add("buzzes"); if (role === "player") buzzSent = !!S.buzzes[myPid]; spotifyWatchBuzzes(); render(); });
+  listen("locked", v => { S.locked = v || {}; S.loaded.add("locked"); watchLocked(); render(); });
 }
 
 /* ================= 画面遷移 ================= */
@@ -2079,9 +2293,14 @@ $("btnNext").addEventListener("click", hostNext);
 $("btnCloseRoom").addEventListener("click", hostCloseRoom);
 $("btnLeave").addEventListener("click", leaveRoom);
 $("buzzBtn").addEventListener("click", doBuzz);
+let lastJudgeTap = { x: 0, y: 0, at: 0 };
 $("buzzList").addEventListener("click", e => {
   const b = e.target.closest("[data-judge]"); if (!b) return;
-  hostJudge(b.dataset.pid, b.dataset.judge === "ok");
+  // 同じ場所の二度押しは2回目を無視する（判定で行が動き、入れ替わりに出た次の人のボタンに当たらないように）
+  const p = lastJudgeTap, now = Date.now();
+  lastJudgeTap = { x: e.clientX, y: e.clientY, at: now };
+  if (now - p.at < 400 && (e.clientX || e.clientY) && Math.hypot(e.clientX - p.x, e.clientY - p.y) < 40) return;
+  hostJudge(b.dataset.pid, b.dataset.judge);
 });
 $("playerList").addEventListener("click", e => {
   const b = e.target.closest("[data-kick]"); if (!b) return;
@@ -2179,6 +2398,7 @@ openRoomLink();
     if (!meta) return "closed";
     if (scr === "scr-screen") return st === "judged" ? "correct" : st === "open" ? (currentAnswerer() ? "answer" : "open") : "waiting";
     if (st === "judged") return meta.winnerId === myPid ? "won" : "lost";
+    if (gotArtist(myPid) && st === "open") return "scored";
     if ((S.locked || {})[myPid]) return "locked";
     if (st !== "open") return "waiting";
     if (!(S.buzzes || {})[myPid]) return "open";
@@ -2208,6 +2428,7 @@ openRoomLink();
       if ((stage === "won" || stage === "correct") && ["open", "answer", "turn", "buzzed"].includes(prev)) confetti();
       else if (stage !== prev && $("confetti")) $("confetti").remove(); // 次の状態に持ち越さない
       prev = stage;
+      fitAll();
     } catch (e) {}
   }
   const mo = new MutationObserver(sync);

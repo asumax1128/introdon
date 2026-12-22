@@ -48,6 +48,7 @@
   .logo .sub { color: var(--onlight); font-size: .85em; }
   .wave, header small { display: none; }
   body[data-scr="scr-role"] header { max-width: 640px; padding: 9vh 16px 0; overflow-x: clip; }
+  @media (min-width: 641px) { body[data-scr="scr-role"] header { max-width: 980px; } body[data-scr="scr-role"] .logo { flex-wrap: nowrap; } body[data-scr="scr-role"] .logo .sub { flex-basis: 100%; } }
   body[data-scr="scr-role"] .logo { position: relative; flex-wrap: wrap; justify-content: center; font-size: min(9.4vw, 58px); }
   body[data-scr="scr-role"] .logo .intro { position: relative; }
   body[data-scr="scr-role"] .logo .don { font-size: 2.75em; letter-spacing: -.06em; margin: 0; transform: rotate(-5deg) skewX(-8deg);

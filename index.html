@@ -347,7 +347,7 @@
     <li>自分の番が来たら答えてください。正解すると全員の画面に結果と曲名が出ます。</li>
   </ol>
   <h3>スクリーン表示（大きな画面に映すとき）</h3>
-  <p>教室のプロジェクターなどに映すときは、映す側の端末でタイトル画面の「スクリーン表示」を押し、部屋コードを入れて「スクリーンに表示する」を押してください。早押しの順位と答えが大きく表示される、観戦専用の画面になります。この画面からは操作できません。出題者は手元のスマホで操作し、曲名も手元だけで確認するのがおすすめです。</p>
+  <p>教室のプロジェクターなどに映すときは、映す側の端末でタイトル画面の「スクリーン表示」を押し、部屋コードを入れて「スクリーンに表示する」を押してください。早押しの順位と答えが大きく表示される、観戦専用の画面になります。この画面からは操作できません。出題者は手元のスマホで操作し、曲名も手元だけで確認するのがおすすめです。スクリーン表示のパソコンから曲を流すこともできます。スクリーン表示の画面でSpotifyと連携すると、そのパソコンが再生先として選べるようになります。</p>
   <h3>曲の流し方（Spotify）</h3>
   <ol>
     <li>ホスト画面で「Spotifyと連携する」を押し、画面の案内に沿って許可します（Spotifyプレミアムが必要です）。</li>
@@ -403,6 +403,7 @@
     <p>この端末から曲を流すとき（Spotify）は、ホストと同じSpotifyアカウントで連携してください。順位と答えを映すだけなら、連携はいりません。</p>
     <p data-scsp="state"></p>
     <button id="btnScSpJoin" data-scsp="button" class="hidden"></button>
+    <button id="btnScSpJoinOff" data-scsp="disconnect" class="hidden">連携を解除</button>
     <p class="scsp-note">PCをスリープさせないでください</p>
   </div>
 </section>
@@ -419,6 +420,7 @@
   <div id="scSp" class="scsp">
     <p data-scsp="state"></p>
     <button id="btnScSp" data-scsp="button" class="hidden"></button>
+    <button id="btnScSpOff" data-scsp="disconnect" class="hidden">連携を解除</button>
     <p class="scsp-note">PCをスリープさせないでください</p>
   </div>
 </section>
@@ -2033,6 +2035,12 @@ function scSpRender(){
   const label = spIsIOS() ? "" : !on ? "Spotifyと連携する" : !failed ? "" : spNeedReauth ? "連携をやり直す" : "もう一度つなぐ";
   document.querySelectorAll('[data-scsp="state"]').forEach(el => { el.textContent = state + (scNote ? " ／ " + scNote : ""); });
   document.querySelectorAll('[data-scsp="button"]').forEach(el => { el.textContent = label; el.classList.toggle("hidden", !label); });
+  document.querySelectorAll('[data-scsp="disconnect"]').forEach(el => { el.classList.toggle("hidden", !on); });
+}
+function scSpDisconnect(){
+  spStopSdk(); spClearTokens();
+  scState = null; scNote = "連携を解除しました";
+  scSpRender();
 }
 function scSpButton(){
   scNote = "";
@@ -2062,6 +2070,7 @@ $("btnRoleScreen").addEventListener("click", () => show("scr-screenjoin"));
 $("btnScreenJoin").addEventListener("click", joinScreen);
 $("btnScreenLeave").addEventListener("click", leaveScreen);
 document.querySelectorAll('[data-scsp="button"]').forEach(b => b.addEventListener("click", scSpButton));
+document.querySelectorAll('[data-scsp="disconnect"]').forEach(b => b.addEventListener("click", scSpDisconnect));
 document.addEventListener("click", () => { if (scMode) spActivate(); }, true); // スクリーンの画面では、どこを押しても音を出せる状態にする
 $("btnCreateRoom").addEventListener("click", createRoom);
 $("btnJoin").addEventListener("click", joinRoom);

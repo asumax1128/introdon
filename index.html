@@ -1985,7 +1985,7 @@ function autoPause(again){ // again：同じ問題での2回目以降。鳴っ�
   // 2回目の停止が（もう止まっていて）失敗しても、流せないままの前の停止を有効とする（1位が抜けて押し直しになったときなど）
   autoStop = before === true || now === true ? true : before && now ? Promise.all([before, now]).then(oks => oks.some(Boolean)) : before || now || null;
 }
-function resumeAfterJudge(still){ // still：まだ流してよいか
+function resumeAfterJudge(still, delayMs){ // still：まだ流してよいか。delayMs：正解ファンファーレが鳴り終わるまで再開を遅らせる
   const stopped = autoStop, seq = ++autoResumeSeq;
   autoStop = null;
   if (!stopped) return;
@@ -1995,8 +1995,12 @@ function resumeAfterJudge(still){ // still：まだ流してよいか
     audio().resume(still).then(ok => { if (ok && resumingStop === stopped) resumingStop = null; }).catch(() => {});
   };
   audio().prime();
-  if (stopped === true) go(); // ファイルは、ボタンを押した処理の中で流す（iOS の再生許可のため）
-  else stopped.then(ok => { if (ok && seq === autoResumeSeq && role === "host" && still()) go(); }).catch(() => {}); // Spotify は、停止がまだ届いていなければ済むのを待つ
+  const later = fn => { // 遅らせる間も、問題が進んでいたら流さない
+    if (delayMs > 0) setTimeout(() => { if (seq === autoResumeSeq && role === "host" && still()) fn(); }, delayMs);
+    else fn();
+  };
+  if (stopped === true) later(go); // ファイルは、ボタンを押した処理の中で流すのが本来（iOS の再生許可）。遅らせるときは許可済みの要素をタイマーで流す
+  else stopped.then(ok => { if (ok && seq === autoResumeSeq && role === "host" && still()) later(go); }).catch(() => {}); // Spotify は、停止がまだ届いていなければ済むのを待つ
 }
 function setSource(name){
   if (name === audioSource) return;
@@ -2401,7 +2405,7 @@ async function hostJudge(pid, kind){
     if (done) {
       const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name, winPoints: POINTS[kind], turn: null, ...gain,
         ...(spAnswerTrack ? { answerTitle: spAnswerTrack.name, answerArtist: spAnswerTrack.artist } : {}) });
-      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open"); } catch (e) {} // 書き込みを待たずに流す。流せなくても判定はそのまま進める
+      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open", kind === "ok" ? 2400 : 1900); } catch (e) {} // ファンファーレ（大正解は約2.3秒・曲のみは約1.8秒）が終わってから流す。流せなくても判定はそのまま進める
       await writing;
       spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
     }
@@ -2411,7 +2415,7 @@ async function hostJudge(pid, kind){
       Object.keys(gain).forEach(k => { up["meta/" + k] = gain[k]; });
       const writing = roomRef().update(up);
       const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(x => x.pid !== pid && !isOut(x.pid));
-      if (nobody()) try { resumeAfterJudge(nobody); } catch (e) {}
+      if (nobody()) try { resumeAfterJudge(nobody, 650); } catch (e) {} // アーティストのみ正解のピンポン（約0.55秒）が終わってから流す
       await writing;
     }
   } catch (e) { if (done) judgedQnum = null; } // 書き込めなかったときは、もう一度押せるように戻す

@@ -584,7 +584,8 @@ function spotifyDisconnect(){
 
 /* ---------- プレイリスト再生 ----------
    曲順はアプリが持つ。spTracks（再生できる曲の全体）をシャッフルした spOrder を spPos の順に1曲ずつ流す。
-   曲を進めるのは「正解」判定（hostJudge）と「次の曲へ」ボタンだけ。
+   「正解」では曲を進めず、次の曲を待機中（spNextPending）にするだけ。待機中なら「早押し開始」（hostStart）が受付と同時に流す。
+   ホストが先に「プレイリスト再生開始」「次の曲へ」で流した場合は待機が解けるので、「早押し開始」で二重に進まない。
    再生先は、アプリ内プレイヤー（spSdkId）があればそれを、なければ Spotify アプリ等のデバイス（spDeviceId）を使う。 */
 const SP_LS_PLAYLIST = "introdon_sp_playlist", SP_LS_PLAYLIST_NAME = "introdon_sp_playlist_name";
 const SP_NO_DEVICE = "Spotifyアプリで何か1曲再生してから、この画面に戻ってください。";
@@ -592,6 +593,7 @@ let spNeedReauth = false;                        // 許可不足で失敗した 
 let spTracks = [], spOrder = [], spPos = -1;     // 曲の全体／シャッフルした順番／再生中の位置
 let spNowTrack = null, spStarted = false;        // 再生中の曲／プレイリスト再生を始めたか
 let spShowName = false;                          // 曲名（＝答え）を表示中か。ホストが押したときだけ切り替わる
+let spNextPending = true;                        // 次の曲が待機中か（true なら「早押し開始」で流す）
 let spLoadSeq = 0;                               // 読み込み中に別のプレイリストを選んだとき、古い結果を捨てるため
 let spPlayer = null, spSdkId = null, spSdkPromise = null, spSdkSettled = false;
 let spSdkNote = "";                              // アプリ内プレイヤーを使えなかった理由（画面に出したままにする）
@@ -687,7 +689,7 @@ async function spChoosePlaylist(id, name){
     spShowMsg("⚠ " + (r.ok ? "「" + name + "」には再生できる曲がありません。別のプレイリストを選んでください。" : r.reason));
     return;
   }
-  spTracks = r.tracks; spOrder = []; spPos = -1; spStarted = false;
+  spTracks = r.tracks; spOrder = []; spPos = -1; spStarted = false; spNextPending = true;
   localStorage.setItem(SP_LS_PLAYLIST, id); localStorage.setItem(SP_LS_PLAYLIST_NAME, name);
   spRenderPlaylist();
   spShowMsg("「▶ プレイリスト再生開始」を押すと、ランダムな順番で流れます");
@@ -815,6 +817,7 @@ async function spResolveDevice(){
 }
 /* キューを1つ進めて再生する。失敗したら進めない（次に押したとき同じ曲から試す）。restart ならシャッフルし直す */
 function spPlayNext(restart){
+  spNextPending = false; // 通信を待つ前に待機を解く（連打や、手動再生の直後の「早押し開始」で二重に進まないように）
   return spSerial(async () => {
     if (!spTracks.length || !spIsConnected()) return false;
     const dev = await spResolveDevice();
@@ -839,10 +842,11 @@ function spPlayNext(restart){
     if (spOrder === order) { spPos++; spStarted = true; } // 待っている間に別のプレイリストへ替わっていたら進めない
     spRenderPlaylist(); spShowMsg("");
     return true;
+  }).catch(() => false).then(ok => {
+    if (!ok) spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
+    return ok;
   });
 }
-/* 正解が確定したとき hostJudge から1回だけ呼ばれる */
-function spOnCorrect(){ if (spStarted) spPlayNext(false).catch(() => {}); }
 /* buzzes の変化を見る：受付中（open）に 0件→1件以上 になった瞬間に1回だけ自動停止する */
 function spotifyWatchBuzzes(){
   if (role !== "host") return;
@@ -932,7 +936,7 @@ function enterHost(){
   show("scr-host");
   $("hostCode").textContent = roomCode;
   prevBuzzPids = new Set(); prevState = null;
-  spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null;
+  spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true;
   attachRoom();
   spAutoLoad();
 }
@@ -978,11 +982,18 @@ function hostRender(){
 }
 async function hostStart(){
   spAutoDone = false; // この問題ではまだ自動停止していない
-  try { await roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
-    ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/winnerId": null, "meta/winnerName": null }); } catch (e) {}
+  const playNext = spNextPending && spTracks.length > 0 && spIsConnected();
+  if (playNext) spActivate(); // ボタンを押した処理の中で呼ぶ必要がある
+  try {
+    const opening = roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
+      ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/winnerId": null, "meta/winnerName": null });
+    if (playNext) spPlayNext(false); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
+    await opening;
+  } catch (e) {}
 }
 async function hostNext(){
   spAutoDone = false; // 次の問題ではまた自動停止できるようリセット
+  if (spStarted) spNextPending = true; // この問題で曲を流していたら、正解がなくても次の曲を待機させる
   try {
     const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
     await roomRef().update({
@@ -1003,7 +1014,7 @@ async function hostJudge(pid, ok){
   try {
     if (ok) {
       await roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name });
-      if (wasOpen) spOnCorrect(); // 次の問題の曲を流す（失敗しても早押しには影響しない）
+      if (wasOpen) spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
     }
     else await roomRef().child("locked/" + pid).set(true);
   } catch (e) { if (ok) judgedQnum = null; } // 書き込めなかったときは、もう一度「正解」を押せるように戻す

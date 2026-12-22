@@ -356,6 +356,10 @@
   #hostFinal:not(.all) h3, #hostFinal:not(.all) #hostFinalList, #plFinal:not(.all) > h3, #plFinal:not(.all) #plFinalList, #plFinal:not(.all) .mine, #plFinal.all #plChamp { display: none; }
   #hostFinal:not(.all) .champ, #plFinal:not(.all) .champ { min-height: 230px; }
   .champ.none { color: var(--ivory); background: var(--panel2); box-shadow: none; } .champ.none .fl { color: var(--gold); }
+  /* ドラムロール中：会場を暗くして、金のスポットライトだけを脈打たせる */
+  .champ.roll { position: relative; overflow: hidden; background: #15111c; } .champ.roll p { position: relative; } .champ .fd { font-size: 56px; line-height: 1.2; } .champ.roll .fl { font-size: 40px; color: var(--ivory); }
+  .champ.roll::before { content: ""; position: absolute; top: 0; right: 0; bottom: 0; left: 0; background: radial-gradient(ellipse 46% 62% at 50% 50%, rgba(255,201,64,.6), transparent); animation: heat .4s ease-out infinite; }
+  body[data-roll] { --light: #ffd666; --light-on: .75; } body[data-roll] .light { animation: heat .4s ease-out infinite; }
   #scr-host.final { display: block; max-width: 760px; } #scr-host.final > :not(#hostFinal) { display: none; }
   #hostFinal h3, #plFinal h3 { margin: 20px 0 8px; font-size: 18px; } #hostFinalMsg:empty { display: none; }
   #hostFinalList, #plFinalList { display: grid; gap: 6px; font-size: 18px; } #hostFinalList li, #plFinalList li { min-height: 44px; }
@@ -475,6 +479,7 @@
   body[data-reveal] #scFinal .fl { font-size: calc(var(--u) * 5.5); } body[data-reveal] #scFinal .fn { font-size: calc(var(--u) * 12); } body[data-reveal] #scFinal .fp { font-size: calc(var(--u) * 5.5); }
   body[data-reveal] #scFinal .fn.n2 { font-size: calc(var(--u) * 7); } body[data-reveal] #scFinal .fn.n3 { font-size: calc(var(--u) * 5); } body[data-reveal] #scFinal .fn.n4 { font-size: calc(var(--u) * 3.6); }
   body[data-reveal] #scFinal.none .fl { font-size: calc(var(--u) * 9); }
+  body[data-reveal] #scFinal.roll .fl { font-size: calc(var(--u) * 13); } body[data-reveal] #scFinal .fd { font-size: calc(var(--u) * 9); }
   /* 正解：答えは画面の幅いっぱいに出し、その下に順位と TOP10（2列）を並べる */
   @media (min-aspect-ratio: 1001/1000) {
     body[data-stage="correct"] #scr-screen { grid-template-columns: minmax(0, 1fr) calc(27vw - var(--u) * 2) 27vw; grid-template-rows: auto auto minmax(0, 1fr) auto; grid-template-areas: "top room room" "res res res" "list score score" "foot foot foot"; }
@@ -854,6 +859,7 @@
    データ: games/introdon/rooms/{CODE}/
      meta   : { state: "waiting"|"open"|"judged"|"result"（結果発表）, qnum, winnerId, winnerName, hostId, createdAt,
                 reveal（結果発表の進み具合。0 = 待機／3・2・1 = その順位まで発表／9 = 全員の順位）,
+                roll（ドラムロール中だけ { n: これから発表する順位の数字, at: 開始時刻 }。名前や得点は入れない）,
                 answerTitle, answerArtist }  ← 答え。正解の確定と同時に載せ、次の問題・早押し開始で消す
      players/{playerId} : { name, joinedAt }
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
@@ -1071,17 +1077,36 @@ function audioUnlock(){ // 操作の中で呼ぶと音を出せる状態にな�
   } catch (e) { return null; }
 }
 ["touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, audioUnlock, true));
-/* notes：[高さHz, 開始（秒）, 長さ（秒）, 音量, 波形, 保つ割合] の並び。保つ割合までは同じ音量で、そこから消えていく */
-function playNotes(notes){
+/* 太鼓やシンバルのもとになる「ザー」という音。freq Hz より低い成分を落として使う */
+let noiseBuf = null;
+function noiseNode(freq){
+  if (!noiseBuf || noiseBuf.sampleRate !== AC.sampleRate) {
+    noiseBuf = AC.createBuffer(1, AC.sampleRate, AC.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const src = AC.createBufferSource(), cut = AC.createBiquadFilter();
+  src.buffer = noiseBuf; src.loop = true; cut.type = "highpass"; cut.frequency.value = freq;
+  src.connect(cut);
+  return [src, cut];
+}
+/* notes：[高さHz, 開始（秒）, 長さ（秒）, 音量, 波形（"noise" は太鼓・シンバル用）, 保つ割合] の並び。保つ割合までは同じ音量で、そこから消えていく。
+   show が true なら結果発表の音。前の結果発表の音が残っていれば止めてから鳴らす（続けて押されても重ならないように） */
+let showNodes = [];
+function playNotes(notes, show){
   const put = () => {
     try {
       const now = AC.currentTime; // 1回だけ読み、和音や間隔がずれないようにする
+      if (show) stopShow();
       notes.forEach(([freq, delay, dur, vol = 0.18, type = "sine", hold = 0]) => {
-        const t = now + delay, o = AC.createOscillator(), g = AC.createGain();
-        o.type = type; o.frequency.value = freq;
+        const t = now + delay, g = AC.createGain();
+        let o, tail;
+        if (type === "noise") [o, tail] = noiseNode(freq);
+        else { o = tail = AC.createOscillator(); o.type = type; o.frequency.value = freq; }
         g.gain.setValueAtTime(vol, t); if (hold) g.gain.setValueAtTime(vol, t + dur * hold);
         g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-        o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+        tail.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+        if (show) showNodes.push([o, g, t + dur]);
       });
     } catch (e) {}
   };
@@ -1089,10 +1114,17 @@ function playNotes(notes){
   if (!waiting) { if (AC && AC.state === "running") put(); return; }
   waiting.then(() => { if (AC.state === "running" && Date.now() - asked < 300) put(); });
 }
+function stopShow(){ // 鳴っている結果発表の音を、すっと消す
+  const old = showNodes; showNodes = [];
+  try {
+    const now = AC ? AC.currentTime : 0;
+    old.forEach(([o, g, end]) => { if (end > now) { g.gain.cancelScheduledValues(now); g.gain.setTargetAtTime(0, now, 0.015); o.stop(now + 0.1); } });
+  } catch (e) {}
+}
 const sndBuzz = () => playNotes([[880, 0, 0.12]]);
 /* 正解：「ピンポン」（ミ→ド）を reps 回くり返し、finish 秒の和音（ドミソドミ）を重ねた「ピンポーン！！」で終わる。finish が 0 ならくり返しだけ */
 const PING = 1318.51, PONG = 1046.5;
-function sndCorrect(reps, finish){
+function correctNotes(reps, finish){
   const notes = [], pair = at => notes.push([PING, at, 0.3, 0.2, "triangle"], [PONG, at + 0.19, 0.36, 0.2, "triangle"]);
   for (let i = 0; i < reps; i++) pair(i * 0.4);
   if (finish) {
@@ -1100,19 +1132,47 @@ function sndCorrect(reps, finish){
     notes.push([PING, at, 0.3, 0.22, "triangle"]);
     [523.25, 659.25, 783.99, PONG, PING].forEach(f => notes.push([f, at + 0.19, finish, 0.11, "triangle", 0.3]));
   }
-  playNotes(notes);
+  return notes;
 }
+const sndCorrect = (reps, finish) => playNotes(correctNotes(reps, finish));
 const sndWrong = () => playNotes([[175, 0, 0.14, 0.13, "square", 0.8], [175, 0.2, 0.42, 0.13, "square", 0.8]]);
 const sndTick = n => playNotes([n > 5 ? [1000, 0, 0.05, 0.05, "triangle"] : n > 3 ? [1400, 0, 0.07, 0.14, "triangle"] : [2300 - n * 150, 0, 0.09, 0.22, "triangle"]]);
 const sndTimeUp = () => playNotes([[2400, 0, 0.09, 0.16, "square", 0.6], [2400, 0.14, 0.14, 0.16, "square", 0.6]]);
-/* 判定の音。部屋の変化を見て、ホスト・スクリーン・当てた（外した）本人の端末で鳴らす。最初に見た状態は基準にするだけで、入り直しや途中入室では鳴らさない */
+/* 結果発表の音。ここだけは参加者全員の端末でも鳴らす */
+const chime = (freqs, step, vol = 0.16) => freqs.map((f, i) => [f, i * step, 0.3, vol, "triangle"]);
+const chord = (freqs, at, dur, vol) => freqs.map(f => [f, at, dur, vol, "triangle", 0.3]);
+const sndOpening = () => playNotes([...chime([523.25, 659.25, 783.99, PONG, PING], 0.1), [1567.98, 0.5, 0.5, 0.2, "triangle", 0.3]], true);   // 上がっていくドミソドミソ
+const sndClosing = () => playNotes([...chime([783.99, 880, 987.77], 0.11), ...chord([523.25, 659.25, 783.99, PONG], 0.35, 0.65, 0.12)], true); // ソラシ→ドの和音
+function sndRoll(){ // 小太鼓の連打。間隔は 0.08秒→0.035秒、音量は小→大
+  const notes = [], sec = ROLL_MS / 1000;
+  for (let at = 0; at < sec - 0.03; at += 0.08 - 0.045 * at / sec) {
+    const vol = 0.05 + 0.2 * at / sec;
+    notes.push([1500, at, 0.07, vol, "noise"], [190, at, 0.06, vol * 0.7, "triangle"]);
+  }
+  playNotes(notes, true);
+}
+const cymbal = (at, dur, vol) => [6000, at, dur, vol, "noise"];
+function sndSting(rank){
+  playNotes(rank === 3 ? [...chime([783.99, PONG], 0.12, 0.2), [PING, 0.24, 0.5, 0.2, "triangle", 0.3]]
+    : rank === 2 ? [...chime([659.25, 783.99, PONG, PING], 0.11, 0.2), ...chord([523.25, 659.25, 783.99, PONG, 1567.98], 0.46, 0.9, 0.11), cymbal(0.46, 0.7, 0.07)]
+    : [cymbal(0, 0.9, 0.16), ...correctNotes(3, 1.9), ...chord([261.63, 392, 1567.98], 1.39, 1.9, 0.09), cymbal(1.39, 1.9, 0.2)], true);
+}
+/* 判定と結果発表の音。部屋の変化を見て、判定の音はホスト・スクリーン・当てた（外した）本人の端末で鳴らす。最初に見た状態は基準にするだけで、入り直しや途中入室では鳴らさない */
 let sndPrev = null;
 function watchSounds(){
   const m = S.meta;
   if (!m || !S.loaded.has("locked")) return;
   const was = sndPrev, room = roomCode, out = Object.keys(S.locked || {});
-  sndPrev = { state: m.state, artist: m.artist ? m.qnum + "/" + m.artist.pid : "", out };
+  sndPrev = { state: m.state, artist: m.artist ? m.qnum + "/" + m.artist.pid : "", out, step: finalStep(), roll: rollRank() };
   if (!was) return;
+  if (m.state === "result") {
+    const { step, roll } = sndPrev;
+    if (was.state !== "result") { if (step !== REVEAL_ALL) sndOpening(); } // だれにも得点がなければ鳴らさない
+    else if (step !== was.step) { if (step === REVEAL_ALL) sndClosing(); else if (step) sndSting(step); }
+    else if (roll && roll !== was.roll) sndRoll();
+    return;
+  }
+  if (was.state === "result") stopShow();
   const forMe = pid => role !== "player" || pid === myPid;
   if (m.state === "judged" && was.state !== "judged" && forMe(m.winnerId)) { if (m.winPoints === 2) sndCorrect(2, 1); else sndCorrect(3, 1.1); }
   if (sndPrev.artist && sndPrev.artist !== was.artist && forMe(m.artist.pid)) sndCorrect(1, 0);
@@ -2120,19 +2180,33 @@ function nextStep(){
   if (now === null || now === REVEAL_ALL) return null;
   return [3, 2, 1].find(n => (!now || n < now) && scoreRows().some(x => x.pt && x.rank === n)) || REVEAL_ALL;
 }
+/* 発表の前のドラムロール。ホストが meta/roll を書くと全画面で始まり、ROLL_MS 後にホストが meta/reveal を進めて終わる。
+   ホストの画面が閉じられて残ったままになったら、ROLL_KEEP_MS でなかったことにする（ボタンを押し直せば発表できる） */
+const ROLL_MS = 1200, ROLL_KEEP_MS = 10000;
+const rollAge = () => Date.now() + clockOffset - S.meta.roll.at;
+function rollRank(){ return atResult() && S.meta.roll && rollAge() < ROLL_KEEP_MS ? S.meta.roll.n : 0; } // ロール中の順位。ロール中でなければ 0
+let rollTimer = 0;
+function watchRoll(render){ // 部屋の変化のたびに呼ぶ。ホストは、再読み込みで戻ったときも途中のロールを引き継いで発表する
+  clearTimeout(rollTimer);
+  if (!rollRank()) return;
+  const age = rollAge();
+  rollTimer = role === "host" ? setTimeout(hostRollEnd, age < ROLL_MS ? Math.min(ROLL_MS, ROLL_MS - age) : 300) : setTimeout(render, Math.min(ROLL_KEEP_MS, ROLL_KEEP_MS - age) + 50);
+}
 function renderChamp(id, podId){ // 発表中の順位を大きく（id）、発表ずみの順位を小さく（podId）出す
-  const el = $(id), step = finalStep(), rank = step === REVEAL_ALL ? 1 : step, rows = step === null ? [] : scoreRows().filter(x => x.pt);
+  const el = $(id), step = finalStep(), roll = rollRank(), rank = roll ? 0 : step === REVEAL_ALL ? 1 : step, rows = step === null ? [] : scoreRows().filter(x => x.pt);
   const win = rows.filter(x => x.rank === rank), n = win.length, more = n > 8 ? n - 7 : 0;
   el.classList.toggle("none", !n); el.classList.toggle("p2", rank === 2); el.classList.toggle("p3", rank === 3);
-  el.innerHTML = step === null ? "" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (rows.length ? "これから順位を発表します" : "まだ得点が入っていません") + "</p>"
+  el.classList.toggle("roll", !!roll);
+  el.innerHTML = step === null ? "" : roll ? "<p class=\"fd\">🥁</p><p class=\"fl\" data-fit>第" + roll + "位は…</p>" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (rows.length ? "これから順位を発表します" : "まだ得点が入っていません") + "</p>"
     : "<p class=\"fl\">" + (step === REVEAL_ALL ? "🏆 優勝" : ["", "🏆 1位・優勝", "🥈 2位", "🥉 3位"][rank]) + "</p><ul class=\"fn n" + Math.min(n, 4) + "\">" + win.slice(0, more ? 7 : 8).map(x => "<li data-fit=\"name\">" + esc(x.name) + " さん</li>").join("") + (more ? "<li class=\"more\">ほか" + more + "人</li>" : "") +
       "</ul><p class=\"fp\"><b>" + win[0].pt + "</b>点</p>";
-  $(podId).innerHTML = !step || step === REVEAL_ALL ? "" : [2, 3].filter(k => k > step).map(k => {
+  $(podId).innerHTML = !step || step === REVEAL_ALL ? "" : [2, 3].filter(k => k > (roll || step)).map(k => {
     const xs = rows.filter(x => x.rank === k), rest = xs.length > 4 ? xs.length - 3 : 0;
     return !xs.length ? "" : "<li class=\"p" + k + "\"><span class=\"pr\">" + k + "位</span><span class=\"pn\" data-fit=\"name\">" + xs.slice(0, rest ? 3 : 4).map(x => esc(x.name) + " さん").join("・") + (rest ? " ほか" + rest + "人" : "") + "</span><span class=\"pp\">" + xs[0].pt + "点</span></li>";
   }).join("");
-  if (el.dataset.step !== String(step)) { // 次の順位に進んだときだけ、登場の動きをやり直す
-    el.dataset.step = String(step);
+  const now = (roll ? "roll" + roll : "") + "/" + step;
+  if (el.dataset.step !== now) { // 次の順位に進んだときだけ、登場の動きをやり直す
+    el.dataset.step = now;
     el.style.animation = "none"; void el.offsetWidth; el.style.animation = "";
   }
 }
@@ -2311,7 +2385,8 @@ function hostRender(){
     renderChamp("hostChamp", "hostPodium");
     if (all) renderScores("hostFinalList"); else $("hostFinalList").innerHTML = "";
     $("btnFinalNext").classList.toggle("hidden", !next);
-    $("btnFinalNext").textContent = !next ? "" : next === REVEAL_ALL ? "全員の順位を見る" : next + "位を発表する";
+    $("btnFinalNext").disabled = !!rollRank();
+    $("btnFinalNext").textContent = !next ? "" : rollRank() ? "🥁 " + next + "位を発表中…" : next === REVEAL_ALL ? "全員の順位を見る" : next + "位を発表する";
   }
   // 参加者
   $("playerList").innerHTML = Object.keys(players).map(pid =>
@@ -2362,7 +2437,7 @@ async function hostFinal(){
   hostTouched(false); spPlaySeq++;               // 流し始める途中や、自動再開の待ちも取り消す
   spNextPending = false;
   $("hostFinalMsg").textContent = "";
-  const writing = roomRef().child("meta").update({ state: "result", reveal: 0, turn: null });
+  const writing = roomRef().child("meta").update({ state: "result", reveal: 0, roll: null, turn: null });
   if (audio().canPause()) Promise.resolve(audio().pause(false)).then(ok => { // アプリの外で流している曲も止める
     if (ok) return;
     if (was) { if (atResult()) $("hostFinalMsg").textContent = "⚠ 曲を止められませんでした。「ゲームに戻る」を押してから、一時停止してください。"; }
@@ -2370,11 +2445,17 @@ async function hostFinal(){
   }).catch(() => {});
   try { await writing; } catch (e) { spNextPending = true; }
 }
-async function hostFinalNext(){ // 次の順位を発表する
+async function hostFinalNext(){ // 次の順位を発表する。順位はドラムロールから始め、「全員の順位」はすぐに出す
   const next = nextStep();
-  if (!next) return;
+  if (!next || rollRank()) return;
   finalAt = Date.now();
-  try { await roomRef().child("meta").update({ reveal: next }); } catch (e) {}
+  try { await roomRef().child("meta").update(next === REVEAL_ALL ? { reveal: next, roll: null } : { roll: { n: next, at: TS() } }); } catch (e) {}
+}
+async function hostRollEnd(){ // ドラムロールが終わったので、その順位を出す
+  const n = role === "host" ? rollRank() : 0;
+  if (!n) return;
+  finalAt = Date.now(); // ロール中の連打が、入れ替わりに押せるようになるボタンに当たらないように
+  try { await roomRef().child("meta").update(nextStep() === n ? { reveal: n, roll: null } : { roll: null }); } catch (e) {}
 }
 async function hostFinalBack(){ // 得点はそのままで、待機中に戻す。問題番号は、判定後から結果発表に入ったときだけ1つ進める
   if (!atResult()) return;
@@ -2385,7 +2466,7 @@ async function hostFinalBack(){ // 得点はそのままで、待機中に戻す
   try {
     await roomRef().update({
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "waiting", "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, "meta/reveal": null, ...adv });
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, "meta/reveal": null, "meta/roll": null, ...adv });
   } catch (e) {}
 }
 let judgedQnum = null; // 正解を処理して終わりにした問題番号（部屋に入るたびに enterHost で消す）
@@ -2658,8 +2739,8 @@ function scSpButton(){
 /* ================= 部屋の監視（共通） ================= */
 function attachRoom(){
   S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() };
-  sndPrev = null;
-  const render = () => { if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); watchSounds(); };
+  sndPrev = null; clearTimeout(rollTimer);
+  const render = () => { if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); watchSounds(); watchRoll(render); };
   const off = db.ref(".info/serverTimeOffset"), offCb = off.on("value", s => { clockOffset = s.val() || 0; });
   listeners.push({ ref: off, cb: offCb });
   listen("meta", v => { S.meta = v; render(); });
@@ -2830,6 +2911,7 @@ openRoomLink();
       const st = stage === "idle" ? null : S.meta ? S.meta.state : seen;
       const step = st === "result" ? finalStep() : null;
       if (step !== null && step !== REVEAL_ALL) body.dataset.reveal = "1"; else delete body.dataset.reveal;
+      if (step !== null && rollRank()) body.dataset.roll = "1"; else delete body.dataset.roll;
       if (st && seen && (st === "result") !== (seen === "result")) window.scrollTo(0, 0); // 画面が丸ごと替わるので先頭から見せる
       if (step === 1 && seen === "result" && seenStep !== 1) { // 1位が発表された瞬間（ホスト・スクリーン・優勝者）
         if ($("confetti")) $("confetti").remove();

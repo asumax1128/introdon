@@ -53,6 +53,11 @@
   .plist .pname { flex: 1; font-size: 16px; word-break: break-all; }
   .kbtn { border: none; border-radius: 8px; padding: 7px 10px; font-size: 13px; background: #5b2333; color: #fecdd3; cursor: pointer; }
   .small { color: #8f8fc4; font-size: 13px; text-align: center; }
+  .spotifybox { background: #1d1d42; border: 1px solid rgba(29,185,84,.4); border-radius: 12px;
+                padding: 2px 12px 12px; margin-top: 18px; }
+  .spotifybox .bigbtn { margin: 8px 0; }
+  .spotifybox .small { text-align: left; }
+  .spotifybox .msg { text-align: left; }
   .buzz { display: block; margin: 22px auto; width: min(72vw, 320px); height: min(72vw, 320px); border-radius: 50%;
           border: none; font-size: 34px; font-weight: 900; color: #fff; cursor: pointer;
           background: radial-gradient(circle at 35% 30%, #fca5a5, #dc2626 60%, #991b1b);
@@ -103,6 +108,17 @@
   <div id="hostResult" class="result hidden"></div>
   <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
   <button id="btnNext" class="bigbtn sub">次の問題へ（早押しをリセット）</button>
+  <div class="spotifybox">
+    <h3>🎧 Spotify連携（1位が押したら曲を自動で止める）</h3>
+    <p id="spStatus" class="small">未連携</p>
+    <button id="btnSpConnect" class="bigbtn sub">Spotifyと連携する</button>
+    <div id="spControls" class="hidden">
+      <button id="btnSpPause" class="bigbtn sub">⏸ 一時停止</button>
+      <button id="btnSpPlay" class="bigbtn sub">▶ 再開</button>
+      <button id="btnSpDisconnect" class="bigbtn sub">連携を解除</button>
+    </div>
+    <p id="spMsg" class="msg"></p>
+  </div>
   <h3>早押しランキング</h3>
   <ol id="buzzList" class="buzzlist"></ol>
   <p id="buzzEmpty" class="small">まだ誰も押していません</p>
@@ -138,6 +154,16 @@ const FB_CONFIG = {
   appId: "1:254715782397:web:bda2fd2283b292db050a94"
 };
 const RTDB_BASE = "games/introdon/rooms/";
+/* ===== Spotify連携の設定 =====
+   SPOTIFY_CLIENT_ID は、Spotify Developer Dashboard（https://developer.spotify.com/dashboard）で
+   アプリを作成して取得した Client ID に差し替えること（現在はプレースホルダ）。
+   Dashboard 側の Redirect URI には https://asumax1128.github.io/introdon/ を登録する。
+   Redirect URI は末尾スラッシュまで完全一致が必要。
+   下の SPOTIFY_REDIRECT_URI は location.origin + location.pathname から組み立てるので、
+   公開URLは必ず末尾スラッシュ付き（https://asumax1128.github.io/introdon/）で開くこと。 */
+const SPOTIFY_CLIENT_ID = "2cf2906824494115af57192329d4acac";
+const SPOTIFY_REDIRECT_URI = location.origin + location.pathname;
+const SPOTIFY_SCOPES = "user-modify-playback-state user-read-playback-state";
 const SDK_URLS = [
   "https://www.gstatic.com/firebasejs/12.12.0/firebase-app-compat.js",
   "https://www.gstatic.com/firebasejs/12.12.0/firebase-auth-compat.js",
@@ -200,6 +226,164 @@ function tone(freq, delay, dur){
 const sndBuzz = () => tone(880, 0, 0.12);
 const sndCorrect = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.16));
 
+/* ================= Spotify連携（Authorization Code with PKCE・バックエンドなし） =================
+   ホストの Spotify を、1位の早押しで自動一時停止する。トークンはこの端末の localStorage にのみ保存する。 */
+const SP_LS_ACCESS = "introdon_sp_access", SP_LS_REFRESH = "introdon_sp_refresh", SP_LS_EXPIRES = "introdon_sp_expires";
+const SP_SS_VERIFIER = "introdon_sp_verifier", SP_SS_STATE = "introdon_sp_state", SP_SS_RETURN = "introdon_sp_return";
+let spAutoDone = false;        // この問題で既に自動停止したか
+let spPrevBuzzCount = null;    // 前回観測した buzz 件数（null = まだ観測していない）
+
+function spIsConnected(){ return !!localStorage.getItem(SP_LS_REFRESH); }
+function spShowMsg(t){ const el = $("spMsg"); if (el) el.textContent = t || ""; }
+function spotifyRender(){
+  const on = spIsConnected();
+  $("spStatus").textContent = on ? "連携済み（1位の早押しで自動で一時停止します）" : "未連携";
+  $("btnSpConnect").classList.toggle("hidden", on);
+  $("spControls").classList.toggle("hidden", !on);
+}
+function spClearTokens(){
+  localStorage.removeItem(SP_LS_ACCESS); localStorage.removeItem(SP_LS_REFRESH); localStorage.removeItem(SP_LS_EXPIRES);
+}
+function spSaveTokens(j){
+  if (j.access_token) localStorage.setItem(SP_LS_ACCESS, j.access_token);
+  if (j.refresh_token) localStorage.setItem(SP_LS_REFRESH, j.refresh_token);
+  if (j.expires_in) localStorage.setItem(SP_LS_EXPIRES, String(Date.now() + j.expires_in * 1000));
+}
+function spRandomString(n){
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+  const buf = new Uint8Array(n); crypto.getRandomValues(buf);
+  return [...buf].map(b => chars[b % chars.length]).join("");
+}
+async function spChallenge(verifier){
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  return btoa(String.fromCharCode(...new Uint8Array(digest))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+/* 認可URLを組み立てる（verifier/state は sessionStorage に保存してから Spotify へ送る） */
+async function buildSpotifyAuthUrl(){
+  const verifier = spRandomString(64), state = spRandomString(16);
+  sessionStorage.setItem(SP_SS_VERIFIER, verifier);
+  sessionStorage.setItem(SP_SS_STATE, state);
+  sessionStorage.setItem(SP_SS_RETURN, "1");
+  const q = new URLSearchParams({
+    client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: SPOTIFY_REDIRECT_URI,
+    scope: SPOTIFY_SCOPES, state, code_challenge_method: "S256", code_challenge: await spChallenge(verifier)
+  });
+  return "https://accounts.spotify.com/authorize?" + q.toString();
+}
+async function spotifyConnect(){
+  if (SPOTIFY_CLIENT_ID === "YOUR_SPOTIFY_CLIENT_ID") {
+    spShowMsg("Client IDが未設定です。コード内の SPOTIFY_CLIENT_ID を差し替えてください。");
+    return;
+  }
+  try { location.href = await buildSpotifyAuthUrl(); }
+  catch (e) { spShowMsg("連携を開始できませんでした。"); }
+}
+async function spTokenRequest(params){
+  const res = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams(params).toString()
+  });
+  if (!res.ok) throw new Error("token " + res.status);
+  const j = await res.json();
+  spSaveTokens(j);
+  return j;
+}
+async function spotifyExchange(code, verifier){
+  try {
+    await spTokenRequest({ grant_type: "authorization_code", code, redirect_uri: SPOTIFY_REDIRECT_URI, client_id: SPOTIFY_CLIENT_ID, code_verifier: verifier });
+    return true;
+  } catch (e) { return false; }
+}
+async function spotifyRefresh(){
+  const rt = localStorage.getItem(SP_LS_REFRESH);
+  if (!rt) return false;
+  try {
+    await spTokenRequest({ grant_type: "refresh_token", refresh_token: rt, client_id: SPOTIFY_CLIENT_ID });
+    return true;
+  } catch (e) { return false; }
+}
+/* 有効なアクセストークンを返す。期限切れなら更新し、失敗したら連携を解除して null を返す */
+async function spValidToken(){
+  const at = localStorage.getItem(SP_LS_ACCESS), exp = Number(localStorage.getItem(SP_LS_EXPIRES) || 0);
+  if (at && Date.now() < exp - 30000) return at;
+  if (await spotifyRefresh()) return localStorage.getItem(SP_LS_ACCESS);
+  spClearTokens(); spotifyRender();
+  return null;
+}
+/* Spotify API を呼ぶ。戻り値は { ok, status, reason }。失敗しても例外を投げない（早押し機能は止めない） */
+async function spotifyApi(path, method){
+  const token = await spValidToken();
+  if (!token) return { ok: false, status: 401, reason: "連携の有効期限が切れました。再度連携してください。" };
+  const call = t => fetch("https://api.spotify.com/v1" + path, { method, headers: { Authorization: "Bearer " + t } });
+  let res;
+  try { res = await call(token); } catch (e) { return { ok: false, status: -1, reason: "Spotifyに接続できませんでした。" }; }
+  if (res.status === 401) { // トークン失効 → 1回だけ更新して再試行
+    if (await spotifyRefresh()) {
+      try { res = await call(localStorage.getItem(SP_LS_ACCESS)); } catch (e) { return { ok: false, status: -1, reason: "Spotifyに接続できませんでした。" }; }
+    }
+    if (res.status === 401) {
+      spClearTokens(); spotifyRender();
+      return { ok: false, status: 401, reason: "連携の有効期限が切れました。再度連携してください。" };
+    }
+  }
+  if (res.status === 200 || res.status === 204) return { ok: true, status: res.status, reason: "" };
+  if (res.status === 403) return { ok: false, status: 403, reason: "Spotifyプレミアムでないため操作できませんでした。" };
+  if (res.status === 404) return { ok: false, status: 404, reason: "再生中のデバイスが見つかりません。Spotifyアプリで曲を再生してから使ってください。" };
+  return { ok: false, status: res.status, reason: "Spotifyの操作に失敗しました（" + res.status + "）。" };
+}
+async function spotifyPause(auto){
+  if (!spIsConnected()) return;
+  const r = await spotifyApi("/me/player/pause", "PUT");
+  spShowMsg(r.ok ? (auto ? "🎧 1位の早押しで曲を止めました" : "⏸ 一時停止しました") : "⚠ " + r.reason);
+}
+async function spotifyPlay(){
+  if (!spIsConnected()) return;
+  const r = await spotifyApi("/me/player/play", "PUT");
+  spShowMsg(r.ok ? "▶ 再開しました" : "⚠ " + r.reason);
+}
+function spotifyDisconnect(){
+  spClearTokens(); spotifyRender();
+  spShowMsg("連携を解除しました");
+}
+/* buzzes の変化を見る：受付中（open）に 0件→1件以上 になった瞬間に1回だけ自動停止する */
+function spotifyWatchBuzzes(){
+  if (role !== "host") return;
+  const n = Object.keys(S.buzzes || {}).length;
+  if (spPrevBuzzCount === null) { spPrevBuzzCount = n; return; } // 初回観測は基準にするだけ（復帰直後の誤発防止）
+  const was = spPrevBuzzCount; spPrevBuzzCount = n;
+  if (n === 0) spAutoDone = false; // リセットされたら次の問題でまた止められるよう再武装
+  if (!spAutoDone && was === 0 && n >= 1 && S.meta && S.meta.state === "open" && spIsConnected()) {
+    spAutoDone = true;
+    spotifyPause(true);
+  }
+}
+/* Spotify からの戻り（?code=...）を処理：トークン交換して、前の部屋のホスト画面へ自動復帰する */
+async function spotifyHandleReturn(){
+  const params = new URLSearchParams(location.search);
+  const code = params.get("code"), err = params.get("error");
+  if (!code && !err) return;
+  const verifier = sessionStorage.getItem(SP_SS_VERIFIER);
+  const savedState = sessionStorage.getItem(SP_SS_STATE);
+  const wantReturn = sessionStorage.getItem(SP_SS_RETURN);
+  sessionStorage.removeItem(SP_SS_VERIFIER); sessionStorage.removeItem(SP_SS_STATE); sessionStorage.removeItem(SP_SS_RETURN);
+  history.replaceState(null, "", location.pathname); // URLから code 等を取り除く
+  if (err) { $("roleMsg").textContent = "Spotify連携がキャンセルされました。"; return; }
+  if (!verifier || (savedState && params.get("state") !== savedState)) {
+    $("roleMsg").textContent = "Spotify連携を確認できませんでした。もう一度お試しください。";
+    return;
+  }
+  const ok = await spotifyExchange(code, verifier);
+  spotifyRender();
+  if (!ok) { $("roleMsg").textContent = "Spotify連携に失敗しました。もう一度お試しください。"; return; }
+  if (wantReturn && localStorage.getItem("introdon_hostroom")) {
+    const resumed = await resumeHostRoom();
+    if (resumed) spShowMsg("🎧 Spotifyと連携しました");
+  } else {
+    $("roleMsg").textContent = "Spotifyと連携しました。";
+  }
+}
+
 /* ---------- 共通の状態 ---------- */
 let role = null;           // "host" | "player"
 let roomCode = null;
@@ -246,6 +430,7 @@ function enterHost(){
   show("scr-host");
   $("hostCode").textContent = roomCode;
   prevBuzzPids = new Set(); prevState = null;
+  spAutoDone = false; spPrevBuzzCount = null;
   attachRoom();
 }
 function hostRender(){
@@ -289,9 +474,11 @@ function hostRender(){
   }
 }
 async function hostStart(){
+  spAutoDone = false; // この問題ではまだ自動停止していない
   try { await roomRef().child("meta").update({ state: "open", winnerId: null, winnerName: null }); } catch (e) {}
 }
 async function hostNext(){
+  spAutoDone = false; // 次の問題ではまた自動停止できるようリセット
   try {
     const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
     await roomRef().child("buzzes").remove();
@@ -420,7 +607,7 @@ function attachRoom(){
   const render = () => { if (role === "host") hostRender(); else playerRender(); };
   listen("meta", v => { S.meta = v; render(); });
   listen("players", v => { S.players = v || {}; render(); });
-  listen("buzzes", v => { S.buzzes = v || {}; if (role === "player") buzzSent = !!S.buzzes[myPid]; render(); });
+  listen("buzzes", v => { S.buzzes = v || {}; if (role === "player") buzzSent = !!S.buzzes[myPid]; spotifyWatchBuzzes(); render(); });
   listen("locked", v => { S.locked = v || {}; render(); });
 }
 
@@ -446,21 +633,37 @@ $("playerList").addEventListener("click", e => {
   const b = e.target.closest("[data-kick]"); if (!b) return;
   hostKick(b.dataset.kick);
 });
+/* 前の部屋（ホスト）に戻る。成功したら true を返す */
+async function resumeHostRoom(){
+  try {
+    await connect();
+    roomCode = localStorage.getItem("introdon_hostroom");
+    myPid = localStorage.getItem("introdon_hostpid") || genId("h");
+    role = "host";
+    const snap = await db.ref(RTDB_BASE + roomCode + "/meta").once("value");
+    if (!snap.exists()) {
+      $("roleMsg").textContent = "前の部屋は見つかりませんでした。";
+      localStorage.removeItem("introdon_hostroom");
+      $("btnHostResume").classList.add("hidden");
+      roomCode = null; role = null;
+      return false;
+    }
+    enterHost();
+    return true;
+  } catch (e) { $("roleMsg").textContent = "接続できませんでした。"; return false; }
+}
 if (localStorage.getItem("introdon_hostroom")) {
   const rb = $("btnHostResume");
   rb.classList.remove("hidden");
-  rb.addEventListener("click", async () => {
-    try {
-      await connect();
-      roomCode = localStorage.getItem("introdon_hostroom");
-      myPid = localStorage.getItem("introdon_hostpid") || genId("h");
-      role = "host";
-      const snap = await db.ref(RTDB_BASE + roomCode + "/meta").once("value");
-      if (!snap.exists()) { $("roleMsg").textContent = "前の部屋は見つかりませんでした。"; localStorage.removeItem("introdon_hostroom"); rb.classList.add("hidden"); return; }
-      enterHost();
-    } catch (e) { $("roleMsg").textContent = "接続できませんでした。"; }
-  });
+  rb.addEventListener("click", resumeHostRoom);
 }
+/* Spotify連携のボタンと初期化 */
+$("btnSpConnect").addEventListener("click", spotifyConnect);
+$("btnSpPause").addEventListener("click", () => spotifyPause(false));
+$("btnSpPlay").addEventListener("click", spotifyPlay);
+$("btnSpDisconnect").addEventListener("click", spotifyDisconnect);
+spotifyRender();
+spotifyHandleReturn();
 </script>
 </body>
 </html>

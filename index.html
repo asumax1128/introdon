@@ -67,6 +67,7 @@
                    box-shadow: 0 10px 0 #111827; color: #d1d5db; cursor: default; }
   .buzz.ready { animation: pulse 1s infinite; }
   @keyframes pulse { 0%,100% { filter: brightness(1); } 50% { filter: brightness(1.25); } }
+  .errcode { display: block; margin-top: 6px; font-size: 11px; font-weight: 400; opacity: .65; }
 </style>
 </head>
 <body>
@@ -144,7 +145,10 @@
      players/{playerId} : { name, joinedAt }
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
      locked/{playerId}  : true（その問題で不正解になった人）
-   順位は buzzes を at（サーバー時刻）の昇順に並べて決める。端末の時計は使わない。 */
+   順位は buzzes を at（サーバー時刻）の昇順に並べて決める。端末の時計は使わない。
+   【書き込みの階層】ルールが書き込みを許すのは meta と players/{id}・buzzes/{id}・locked/{id} だけ。
+   部屋の直下（rooms/{CODE}）や buzzes / locked 全体への set・remove は PERMISSION_DENIED になるので、
+   まとめて書く・消すときは clearPaths() ＋ roomRef().update() で許可された階層を1つずつ指定する。 */
 const FB_CONFIG = {
   apiKey: "AIzaSyC3__kwx4TH-ezcCCUWcb_J7PWZ7pDUjDc",
   authDomain: "asumath-games.firebaseapp.com",
@@ -184,7 +188,7 @@ function loadSdk(){
   if (window.firebase && firebase.database && firebase.auth) return Promise.resolve();
   return SDK_URLS.reduce((p, url) => p.then(() => new Promise((res, rej) => {
     const s = document.createElement("script");
-    s.src = url; s.onload = res; s.onerror = () => rej(new Error("SDK読込失敗"));
+    s.src = url; s.onload = res; s.onerror = () => rej(Object.assign(new Error("SDK読込失敗"), { code: "sdk/" + url.split("/").pop() }));
     document.head.appendChild(s);
   })), Promise.resolve());
 }
@@ -200,6 +204,27 @@ function connect(){
 }
 const TS = () => firebase.database.ServerValue.TIMESTAMP;
 const roomRef = () => db.ref(RTDB_BASE + roomCode);
+/* 部屋の中の指定した種類（"buzzes" など）を1人分ずつ消すための update() 用データを作る */
+function clearPaths(state, kinds){
+  const u = {};
+  kinds.forEach(k => Object.keys((state && state[k]) || {}).forEach(id => { u[k + "/" + id] = null; }));
+  return u;
+}
+/* 接続エラーの表示：日本語の案内の下に、切り分け用の「段階 / エラーコード」を小さく添える */
+function showConnError(el, what, stage, e){
+  const code = String((e && (typeof e.code === "string" ? e.code : e.name)) || "unknown");
+  console.error("[introdon]", stage, code, e);
+  const offline = /^sdk\/|network|timeout/i.test(code);
+  el.textContent = offline ? "接続できませんでした。通信環境を確認してください。"
+    : what + "。もう一度試しても直らないときは、下の番号を管理者に伝えてください。";
+  const s = document.createElement("small");
+  s.className = "errcode"; s.textContent = "エラー番号：" + stage + " / " + code;
+  el.appendChild(s);
+}
+/* データベースへの通信が塞がれていると SDK は失敗を返さず待ち続けるため、12秒たったら案内だけ出す（処理は続ける） */
+function warnIfSlow(el, what, getStage){
+  return setTimeout(() => showConnError(el, what, getStage(), { code: "timeout" }), 12000);
+}
 
 /* ---------- リスナー管理 ---------- */
 let listeners = []; // {ref, cb}
@@ -406,10 +431,14 @@ function currentAnswerer(){
 async function createRoom(){
   $("hostCreateMsg").textContent = "";
   $("btnCreateRoom").disabled = true;
+  let stage = "connect";
+  const slow = warnIfSlow($("hostCreateMsg"), "部屋を作れませんでした", () => stage);
   try {
     await connect();
+    stage = "storage";
     myPid = localStorage.getItem("introdon_hostpid") || genId("h");
     localStorage.setItem("introdon_hostpid", myPid);
+    stage = "read";
     let code = genCode(), tries = 0;
     while (tries++ < 20) {
       const snap = await db.ref(RTDB_BASE + code).once("value");
@@ -417,14 +446,15 @@ async function createRoom(){
       code = genCode();
     }
     roomCode = code; role = "host";
-    await db.ref(RTDB_BASE + code).set({
-      meta: { state: "waiting", qnum: 1, hostId: myPid, createdAt: TS() }
-    });
+    stage = "write";
+    await db.ref(RTDB_BASE + code + "/meta").set({ state: "waiting", qnum: 1, hostId: myPid, createdAt: TS() });
+    stage = "storage";
     localStorage.setItem("introdon_hostroom", code);
+    $("hostCreateMsg").textContent = "";
     enterHost();
   } catch (e) {
-    $("hostCreateMsg").textContent = "接続できませんでした。通信環境を確認してください。";
-  } finally { $("btnCreateRoom").disabled = false; }
+    showConnError($("hostCreateMsg"), "部屋を作れませんでした", stage, e);
+  } finally { clearTimeout(slow); $("btnCreateRoom").disabled = false; }
 }
 function enterHost(){
   show("scr-host");
@@ -475,15 +505,17 @@ function hostRender(){
 }
 async function hostStart(){
   spAutoDone = false; // この問題ではまだ自動停止していない
-  try { await roomRef().child("meta").update({ state: "open", winnerId: null, winnerName: null }); } catch (e) {}
+  try { await roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
+    ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/winnerId": null, "meta/winnerName": null }); } catch (e) {}
 }
 async function hostNext(){
   spAutoDone = false; // 次の問題ではまた自動停止できるようリセット
   try {
     const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
-    await roomRef().child("buzzes").remove();
-    await roomRef().child("locked").remove();
-    await roomRef().child("meta").update({ state: "waiting", qnum: q, winnerId: null, winnerName: null });
+    await roomRef().update({
+      ...clearPaths(S, ["buzzes", "locked"]),
+      "meta/state": "waiting", "meta/qnum": q, "meta/winnerId": null, "meta/winnerName": null
+    });
   } catch (e) {}
 }
 async function hostJudge(pid, ok){
@@ -501,7 +533,7 @@ async function hostKick(pid){
   } catch (e) {}
 }
 async function hostCloseRoom(){
-  try { await roomRef().remove(); } catch (e) {}
+  try { await roomRef().update({ ...clearPaths(S, ["players", "buzzes", "locked"]), meta: null }); } catch (e) {}
   localStorage.removeItem("introdon_hostroom");
   unlistenAll(); roomCode = null; role = null; show("scr-role");
 }
@@ -513,23 +545,29 @@ async function joinRoom(){
   if (!name) { $("joinMsg").textContent = "名前を入れてください。"; return; }
   if (code.length !== 4) { $("joinMsg").textContent = "部屋コード（4文字）を入れてください。"; return; }
   $("btnJoin").disabled = true;
+  let stage = "connect";
+  const slow = warnIfSlow($("joinMsg"), "入室できませんでした", () => stage);
   try {
     await connect();
+    stage = "read";
     const metaSnap = await db.ref(RTDB_BASE + code + "/meta").once("value");
     if (!metaSnap.exists()) { $("joinMsg").textContent = "部屋が見つかりません。コードを確認してください。"; return; }
+    stage = "storage";
     myPid = localStorage.getItem("introdon_pid") || genId("p");
     localStorage.setItem("introdon_pid", myPid);
     localStorage.setItem("introdon_name", name);
     myName = name; roomCode = code; role = "player";
     const base = RTDB_BASE + code;
+    stage = "write";
     await db.ref(base + "/players/" + myPid).set({ name, joinedAt: TS() });
     db.ref(base + "/players/" + myPid).onDisconnect().remove();
     db.ref(base + "/buzzes/" + myPid).onDisconnect().remove();
     db.ref(base + "/locked/" + myPid).onDisconnect().remove();
+    $("joinMsg").textContent = "";
     enterPlayer();
   } catch (e) {
-    $("joinMsg").textContent = "接続できませんでした。通信環境を確認してください。";
-  } finally { $("btnJoin").disabled = false; }
+    showConnError($("joinMsg"), "入室できませんでした", stage, e);
+  } finally { clearTimeout(slow); $("btnJoin").disabled = false; }
 }
 function enterPlayer(){
   show("scr-player");

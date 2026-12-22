@@ -161,6 +161,9 @@
   .helpback { position: sticky; bottom: 0; margin-top: 14px; padding: 8px 0 calc(14px + env(safe-area-inset-bottom)); background: var(--floor); }
   .helpback .bigbtn { margin: 0; }
 
+  .nowplaying.stopped { background: var(--panel); border-color: var(--line); color: var(--onlight); }
+  #hostNow { margin: -4px 0 18px; }
+
   /* 音源の選択とファイル再生 */
   .srcsel { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-top: 20px; padding: 4px; border-radius: 14px; background: var(--panel); }
   .srcsel button { min-height: 46px; border: none; border-radius: 10px; background: transparent; color: var(--dim); font-size: 16px; font-weight: 800; cursor: pointer; }
@@ -326,7 +329,7 @@
     <li>タイトル画面で「ホスト（先生）」を押し、「部屋を作る」を押すと、4文字の部屋コードが出ます。参加者に伝えてください。</li>
     <li>曲の用意をします（下の「曲の流し方」を見てください）。</li>
     <li>「早押し開始」を押すと、早押しの受付と曲の再生が同時に始まります。</li>
-    <li>誰かが押すと曲が止まります。答えを聞いて「正解」か「不正解」を押してください。不正解の人はその問題だけ押せなくなり、次の順位の人に答える権利が移ります。</li>
+    <li>誰かが押すと曲が止まります。答えを聞いて「正解」か「不正解」を押してください。「正解」を押すと、止まっていた曲の続きが自動で流れます。不正解で、ほかに押している人がいなければ、曲の続きが流れます。不正解の人はその問題だけ押せなくなり、次の順位の人に答える権利が移ります。</li>
     <li>「次の問題へ」を押すと受付がリセットされます。正解したあとは次の曲が待機しているので、そのまま「早押し開始」を押せば次の問題が始まります。</li>
   </ol>
   <h3>参加者の手順</h3>
@@ -411,6 +414,7 @@
     <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
     <button id="btnNext" class="bigbtn sub">次の問題へ<small>（早押しをリセット）</small></button>
   </div>
+  <button id="hostNow" class="nowplaying hidden"></button>
   <div id="hostResult" class="result hidden"></div>
   <h3>早押しランキング</h3>
   <ol id="buzzList" class="buzzlist"></ol>
@@ -852,37 +856,46 @@ async function spotifyApi(path, method, body){
   }
   let data = null;
   try { data = await res.json(); } catch (e) {} // 再生操作の応答は本文が空のことがある
+  const cmd = path.split("?")[0], isPlay = cmd === "/me/player/play", isPause = cmd === "/me/player/pause";
+  if (res.ok && (isPlay || isPause)) spSetPlaying(isPlay);
   if (res.ok) return { ok: true, status: res.status, reason: "", data };
   const detail = data && data.error;
+  // 停止は、再生先がない・いまの状態ではできない＝もう止まっている。再開は、いまの状態ではできない＝もう鳴っている
+  if (isPause && res.status === 404) spSetPlaying(false);
+  if ((isPause || (isPlay && !body)) && spReason(path, res.status, detail) === SP_RESTRICTED) spSetPlaying(isPlay);
   // 許可（スコープ）不足は、連携のやり直しボタンを出す。プレイリスト取得の 403 も許可不足の可能性があるので出す
   if (res.status === 403 && (/scope/i.test((detail && detail.message) || "") || !path.startsWith("/me/player"))) {
     spNeedReauth = true; spotifyRender();
   }
   return { ok: false, status: res.status, reason: spReason(path, res.status, detail), data: null };
 }
+function spSetPlaying(on){ spPlaying = on; renderNow(); }
 async function spotifyPause(auto){
   if (!spIsConnected()) return;
   // 後から再生や再開が押されたら、古い一時停止は出し直さない（新しい曲を止めないため）。流し直すまでは、判定や次の問題へ進んでも続ける
   const seq = spPlaySeq, resumes = spResumeSeq, op = spPatient(() => seq === spPlaySeq && resumes === spResumeSeq, "pause");
   const r = await spSerial(() => op.api("/me/player/pause", "PUT").finally(op.end));
   if (!r.dropped) spShowMsg(r.ok ? (auto ? "🎧 1位の早押しで曲を止めました" : "⏸ 一時停止しました") : "⚠ " + r.reason);
+  return !!r.ok;
 }
-async function spotifyPlay(){
-  if (!spIsConnected() || (spWaking && !spWaking.pause)) return; // 再生・再開の再試行の最中は、その結果を待つ（重ねて送らない）
+async function spotifyPlay(still){ // still：自動再開のとき、まだ流してよいかを返す関数
+  if (!spIsConnected() || (spWaking && !spWaking.pause)) return false; // 再生・再開の再試行の最中は、その結果を待つ（重ねて送らない）
   spResumeSeq++;
   // プレイリスト再生中は、再生に使っているデバイスを指定して続きから鳴らす
   const dev = spStarted ? (spSdkId || spDeviceId) : null;
   const inTime = spQuestionCheck(), seq = spPlaySeq, wakes = spWakeCount;
-  const op = spPatient(() => inTime() && seq === spPlaySeq && audioSource === "spotify");
+  const op = spPatient(() => inTime() && seq === spPlaySeq && audioSource === "spotify" && (!still || still()));
   const send = d => op.api("/me/player/play" + (d ? "?device_id=" + encodeURIComponent(d) : ""), "PUT");
+  spPlayPending++;
   const r = await spSerial(async () => {
     if (spWakeCount !== wakes) return null; // 押してから順番が来るまでに再試行が済んだ（連打の2回目以降など）
     try {
       const r0 = await send(dev);
       return r0.status === 404 && spStarted && !spSdkId ? await spWakeDevice(dev, send, op) : r0;
     } finally { op.end(); }
-  });
+  }).finally(() => { spPlayPending--; });
   if (r && !r.dropped) spShowMsg(r.ok ? "▶ 再開しました" : "⚠ " + r.reason);
+  return !!r && r.ok;
 }
 function spotifyDisconnect(){
   spStopSdk(); spResetPlaylist();
@@ -901,6 +914,8 @@ const SP_NO_DEVICE = "Spotifyアプリで何か1曲再生してから、この�
 let spNeedReauth = false;                        // 許可不足で失敗した → やり直しボタンを出す
 let spTracks = [], spOrder = [], spPos = -1;     // 曲の全体／シャッフルした順番／再生中の位置
 let spNowTrack = null, spStarted = false;        // 再生中の曲／プレイリスト再生を始めたか
+let spPlaying = false;                           // 鳴っているはずか（最後に通った再生・停止の結果。曲が終わったことや、アプリの外での操作は分からない）
+let spPlayPending = 0;                           // まだ結果の出ていない再生・再開の数
 let spShowName = false;                          // 曲名（＝答え）を表示中か。ホストが押したときだけ切り替わる
 let spAnswerTrack = null;                        // この問題で実際に流れた曲（正解のとき答えとして載せる）。流れていなければ null
 let spNextPending = true;                        // 次の曲が待機中か（true なら「早押し開始」で流す）
@@ -1018,7 +1033,7 @@ async function spChoosePlaylist(id, name){
 function spResetPlaylist(){
   spLoadSeq++;
   spTracks = []; spOrder = []; spPos = -1; spNowTrack = null; spStarted = false;
-  spDevices = []; spDeviceId = spLastDevice = spPickedId = null; spNeedReauth = false;
+  spDevices = []; spDeviceId = spLastDevice = spPickedId = null; spNeedReauth = false; spPlaying = false;
   $("spListBox").classList.add("hidden");
 }
 /* ホスト画面に入ったとき、前回のプレイリストを自動で読み込み直す */
@@ -1032,9 +1047,7 @@ function spRenderPlaylist(){
   $("btnSpStart").classList.toggle("hidden", !has);
   $("btnSpStart").textContent = spStarted ? "🔀 シャッフルし直して最初から" : "▶ プレイリスト再生開始";
   $("btnSpNext").classList.toggle("hidden", !spStarted);
-  $("spNow").classList.toggle("hidden", !spNowTrack);
-  $("spNow").textContent = !spNowTrack ? "" : spShowName ? "♪ " + spNowTrack.name + " ／ " + spNowTrack.artist
-    : "♪ 再生中（タップで曲名を表示）";
+  renderNow();
   const connect = spSdkSettled && !spSdkId, cur = spDevices.find(d => d.id === spDeviceId);
   $("spDeviceInfo").textContent = spSdkId ? "🔊 この画面から音を出します"
     : connect ? (spSdkNote ? "⚠ " + spSdkNote + "Spotifyアプリを操作する方式に切り替えました。" : "") + (cur ? "🔊 「" + cur.name + "」から音を出します" : "🔊 " + SP_NO_DEVICE) : "";
@@ -1237,16 +1250,19 @@ async function spResolveDevice(api){
   return spDeviceId || ""; // 空：一覧に再生先がない（呼び出し側で目覚ましを試す）
 }
 /* キューを1つ進めて再生する。失敗したら進めない（次に押したとき同じ曲から試す）。restart ならシャッフルし直す */
-function spPlayNext(restart){
+function spPlayNext(restart, stopFirst){ // stopFirst：前の曲がまだ鳴っていたら、先に止めてから流す（「早押し開始」）
   if (spWaking && spWakePlay && spWakePlay.inTime()) { spNextPending = false; return spWakePlay.done; } // 目覚まし中の連打で、後から何曲も進まないように
+  hostTouched(false);
   const inTime = spQuestionCheck(), seq = ++spPlaySeq;
   spAnswerTrack = null;
   spNextPending = false; // 通信を待つ前に待機を解く（連打や、手動再生の直後の「早押し開始」で二重に進まないように）
   if (S.meta && S.meta.state === "judged") spManualAdvanced = true; // 判定後に手動で流した曲は次の問題の曲。hostNext で待機に戻さない
   const op = spPatient(() => inTime() && audioSource === "spotify");
+  spPlayPending++;
   const done = spSerial(async () => {
     if (!spTracks.length || !spIsConnected()) return false;
     spWakePlay = { inTime, done };
+    if (stopFirst && spPlaying) await spotifyApi("/me/player/pause", "PUT"); // 止められなくても、次の曲を流せば切り替わるので先へ進む
     const dev = await spResolveDevice(op.api);
     if (dev === null) return false;
     if (restart || spPos + 1 >= spOrder.length) {
@@ -1270,6 +1286,7 @@ function spPlayNext(restart){
     op.end();
     if (spWakePlay && spWakePlay.done === done) spWakePlay = null;
   }).catch(() => false).then(ok => {
+    spPlayPending--;
     if (!ok && audioSource === "spotify" && seq === spPlaySeq) spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
     return ok;
   });
@@ -1396,12 +1413,14 @@ async function flLoadFiles(files){
 /* ---- 再生 ---- */
 /* 次の曲を流す。待機・答えの扱いは spPlayNext と同じ。ボタンを押した処理の中で play() まで進める必要があるので、途中で待たない */
 function flPlayNext(restart){
+  hostTouched(false);
   spAnswerTrack = null;
   spNextPending = false;
   if (S.meta && S.meta.state === "judged") spManualAdvanced = true;
   if (!flTracks.length) { spNextPending = true; return Promise.resolve(false); }
   if (restart || flPos + 1 >= flOrder.length) { flOrder = spMakeOrder(flTracks, flLastUri); flPos = -1; }
   const seq = ++flPlaySeq, order = flOrder, track = order[flPos + 1], a = $("fileAudio");
+  a.pause(); // 前の曲がまだ鳴っていたら、先に止める
   const old = flUrl;
   flUrl = URL.createObjectURL(track.file);
   a.src = flUrl;
@@ -1434,13 +1453,16 @@ function flPlayNext(restart){
   });
 }
 function flPause(auto){
-  $("fileAudio").pause();
+  $("fileAudio").pause(); // その場で止まる
   flShowMsg(auto ? "🎧 1位の早押しで曲を止めました" : "⏸ 一時停止しました");
+  return true;
 }
 function flResume(){
-  if (!flNowTrack) return;
-  Promise.resolve($("fileAudio").play()).then(() => flShowMsg("▶ 再開しました"),
-    e => { if (!e || e.name !== "AbortError") flShowMsg("⚠ 曲を再生できませんでした。「⏭ 次の曲へ」を押してください。"); });
+  if (!flNowTrack) return Promise.resolve(false);
+  return Promise.resolve($("fileAudio").play()).then(() => { flShowMsg("▶ 再開しました"); return true; }, e => {
+    if (!e || e.name !== "AbortError") flShowMsg("⚠ 曲を再生できませんでした。「⏭ 次の曲へ」を押してください。");
+    return false;
+  });
 }
 function flRender(){
   const has = flTracks.length > 0;
@@ -1451,9 +1473,7 @@ function flRender(){
   $("btnFileStart").textContent = flStarted ? "🔀 シャッフルし直して最初から" : "▶ 曲だけ先に流す";
   $("btnFileNext").classList.toggle("hidden", !flStarted);
   ["btnFilePause", "btnFilePlay"].forEach(id => $(id).classList.toggle("hidden", !flNowTrack));
-  $("fileNow").classList.toggle("hidden", !flNowTrack);
-  $("fileNow").textContent = !flNowTrack ? "" : flShowName ? "♪ " + flNowTrack.name + (flNowTrack.artist ? " ／ " + flNowTrack.artist : "")
-    : "♪ 再生中（タップで曲名を表示）";
+  renderNow();
 }
 function flRenderNames(){ // 曲名は答えなので、一覧を開いている間だけ画面に置く
   $("fileNames").innerHTML = $("fileList").open
@@ -1464,14 +1484,34 @@ function flRenderNames(){ // 曲名は答えなので、一覧を開いている
    待機（spNextPending）・答え（spAnswerTrack）・判定後の手動送り（spManualAdvanced）は音源によらず共通。
    早押しの進行（hostStart / hostNext / 自動停止 / 部屋を閉じる）は、下の共通の窓口 audio() だけを呼ぶ。
      ready … 流せる曲があるか　　prime … ボタンを押した処理の中で必要な準備　　playNext … 次の曲を流す
-     started … この音源で再生を始めたか　　canPause / pause … 1位の早押しでの自動停止　　stop … 部屋を閉じるとき */
+     started … この音源で再生を始めたか　　canPause / pause … 1位の早押しでの自動停止（止まったかを返す）　　stop … 部屋を閉じるとき
+     playing … 鳴っているか（流し始める途中も含む）
+     canResume / resume … 判定の後の自動再開（流せたかを返す）。canResume は「止めたのがこの問題の曲か」（再生に失敗した問題で、前の曲を流さないため） */
+/* 再生中の曲の表示。上部（hostNow）は選んでいる音源の曲、音源欄の中（spNow / fileNow）はそれぞれの曲を、同じ文面と状態で出す。
+   曲名は答えなので、既定では隠し、タップで切り替える */
+function renderNow(){
+  const put = (id, track, shown, playing, visible) => {
+    const el = $(id);
+    el.classList.toggle("hidden", !visible);
+    el.classList.toggle("stopped", !playing);
+    el.textContent = !visible ? "" : shown ? (playing ? "♪ " : "⏸ ") + track.name + (track.artist ? " ／ " + track.artist : "")
+      : playing ? "♪ 再生中（タップで曲名を表示）" : "⏸ 停止中（タップで曲名を表示）";
+  };
+  const flPlaying = !$("fileAudio").paused;
+  put("spNow", spNowTrack, spShowName, spPlaying, !!spNowTrack);
+  put("fileNow", flNowTrack, flShowName, flPlaying, !!flNowTrack);
+  if (audioSource === "file") put("hostNow", flNowTrack, flShowName, flPlaying, !!flNowTrack);
+  else put("hostNow", spNowTrack, spShowName, spPlaying, !!spNowTrack && (spStarted || spPlaying));
+}
 const LS_SOURCE = "introdon_source";
 const AUDIO = {
   spotify: { ready: () => spTracks.length > 0 && spIsConnected(), prime: spActivate, playNext: spPlayNext, started: () => spStarted,
              canPause: spIsConnected, pause: spotifyPause,
+             canResume: () => !spStarted || !!spAnswerTrack, resume: spotifyPlay, playing: () => spPlaying || spPlayPending > 0,
              stop: () => { spotifyPause(false); spStarted = false; spRenderPlaylist(); } },
   file:    { ready: () => flTracks.length > 0, prime: () => {}, playNext: flPlayNext, started: () => !!flNowTrack,
              canPause: () => !$("fileAudio").paused, pause: flPause,
+             canResume: () => !!flNowTrack, resume: flResume, playing: () => !$("fileAudio").paused,
              stop: () => { flPause(false); flStarted = false; flNowTrack = null; flRender(); } }
 };
 let audioSource = localStorage.getItem(LS_SOURCE) === "file" ? "file" : "spotify";
@@ -1482,9 +1522,40 @@ function renderSource(){
   $("btnSrcFile").setAttribute("aria-pressed", String(file));
   $("spBox").classList.toggle("hidden", file);
   $("fileBox").classList.toggle("hidden", !file);
+  renderNow();
+}
+/* 判定の後の自動再開。この問題で自動停止した曲だけを、止めた位置から流す（hostJudge から呼ぶ）。
+     正解 … 1回流す　　不正解 … ほかに待っている人がいなければ流し、次の早押しでまた止める（同じ問題の中でくり返す） */
+let autoStop = null;                             // いま効いている自動停止の結果（true か、止まったかを返す Promise）。なければ null
+let resumingStop = null;                         // 再開を頼んだが、まだ流せていない自動停止。流せる前に次の人が押したら autoStop に戻す
+let autoResumeSeq = 0;                           // 増やすと、まだ流していない自動再開を取り消す
+let manualPaused = false;                        // ホストが自分で一時停止したままか
+function clearAutoStop(){ autoStop = resumingStop = null; }
+function hostTouched(paused){ clearAutoStop(); autoResumeSeq++; manualPaused = !!paused; } // ホストが自分で曲を操作した
+function autoPause(again){ // again：同じ問題での2回目以降。鳴っているときだけ止める
+  const before = autoStop || resumingStop, now = (again ? audio().playing() : audio().canPause()) && audio().pause(true);
+  clearAutoStop();
+  autoResumeSeq++;
+  if (manualPaused) return;
+  // 2回目の停止が（もう止まっていて）失敗しても、流せないままの前の停止を有効とする（1位が抜けて押し直しになったときなど）
+  autoStop = before === true || now === true ? true : before && now ? Promise.all([before, now]).then(oks => oks.some(Boolean)) : before || now || null;
+}
+function resumeAfterJudge(still){ // still：まだ流してよいか
+  const stopped = autoStop, seq = ++autoResumeSeq;
+  autoStop = null;
+  if (!stopped) return;
+  resumingStop = stopped;
+  const go = () => {
+    if (!audio().canResume()) return;
+    audio().resume(still).then(ok => { if (ok && resumingStop === stopped) resumingStop = null; }).catch(() => {});
+  };
+  audio().prime();
+  if (stopped === true) go(); // ファイルは、ボタンを押した処理の中で流す（iOS の再生許可のため）
+  else stopped.then(ok => { if (ok && seq === autoResumeSeq && role === "host" && still()) go(); }).catch(() => {}); // Spotify は、停止がまだ届いていなければ済むのを待つ
 }
 function setSource(name){
   if (name === audioSource) return;
+  hostTouched(false);
   if (audio().started() || (audio().ready() && !spNextPending)) audio().pause(false); // 2つの音源が同時に鳴らないように
   audioSource = name;
   localStorage.setItem(LS_SOURCE, name);
@@ -1493,17 +1564,26 @@ function setSource(name){
   if (name === "spotify") spAutoLoad();
 }
 
-/* buzzes の変化を見る：受付中（open）に 0件→1件以上 になった瞬間に1回だけ自動停止する */
+/* buzzes の変化を見る：受付中（open）に、回答を待つ人が 0人→1人以上 になった瞬間に1回だけ自動停止する */
 function spotifyWatchBuzzes(){
   if (role !== "host") return;
-  const n = Object.keys(S.buzzes || {}).length;
+  const n = waitingCount();
   if (spPrevBuzzCount === null) { spPrevBuzzCount = n; return; } // 初回観測は基準にするだけ（復帰直後の誤発防止）
   const was = spPrevBuzzCount; spPrevBuzzCount = n;
   if (n === 0) spAutoDone = false; // リセットされたら次の問題でまた止められるよう再武装
-  if (!spAutoDone && was === 0 && n >= 1 && S.meta && S.meta.state === "open" && audio().canPause()) {
+  if (!spAutoDone && was === 0 && n >= 1 && S.meta && S.meta.state === "open") {
     spAutoDone = true;
-    audio().pause(true);
+    autoPause(Object.keys(S.buzzes).length > n);
   }
+}
+function waitingCount(){ return sortedBuzzes().filter(b => !(S.locked || {})[b.pid]).length; } // 早押しして、まだ不正解になっていない人数
+/* 不正解で待っている人がいなくなったら、次の早押しでまた止められるようにする。
+   減ったときだけ反映する（「次の問題へ」でロックアウトが先に消えても、早押しが増えたと見なさない） */
+function watchLocked(){
+  if (role !== "host" || spPrevBuzzCount === null) return;
+  const n = waitingCount();
+  if (n < spPrevBuzzCount) spPrevBuzzCount = n;
+  if (n === 0) spAutoDone = false;
 }
 /* Spotify からの戻り（?code=...）を処理：トークン交換して、前の部屋のホスト画面へ自動復帰する */
 async function spotifyHandleReturn(){
@@ -1593,6 +1673,7 @@ function enterHost(){
   renderQr($("hostQr"), roomCode);
   prevBuzzPids = new Set(); prevState = null;
   spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true;
+  hostTouched(false);
   attachRoom();
   if (audioSource === "spotify") spAutoLoad();
 }
@@ -1639,6 +1720,7 @@ function hostRender(){
 }
 async function hostStart(){
   spAutoDone = false; // この問題ではまだ自動停止していない
+  clearAutoStop(); autoResumeSeq++; // 前の問題の自動再開が残っていても、もう流さない
   const playNext = spNextPending && audio().ready();
   if (spNextPending) spAnswerTrack = null; // 前の問題の曲を答えにしない（手動で先に流した曲は残す）
   if (playNext) audio().prime(); // ボタンを押した処理の中で呼ぶ必要がある
@@ -1646,12 +1728,14 @@ async function hostStart(){
     const opening = roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/winnerId": null, "meta/winnerName": null,
       "meta/answerTitle": null, "meta/answerArtist": null });
-    if (playNext) audio().playNext(false); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
+    if (playNext) audio().playNext(false, true); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
     await opening;
   } catch (e) {}
 }
 async function hostNext(){
   spAutoDone = false; // 次の問題ではまた自動停止できるようリセット
+  clearAutoStop(); // 正解の後に流し始めた曲は、そのまま流しておく
+  if (!audio().started()) manualPaused = false; // アプリの外で流している曲の状態は分からないので、問題ごとに忘れる
   if (audio().started() && !spManualAdvanced) spNextPending = true; // この問題で曲を流していたら、正解がなくても次の曲を待機させる（判定後に手動で次を流した場合は除く）
   spManualAdvanced = false;
   try {
@@ -1674,11 +1758,18 @@ async function hostJudge(pid, ok){
   }
   try {
     if (ok) {
-      await roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name,
+      const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name,
         ...(spAnswerTrack ? { answerTitle: spAnswerTrack.name, answerArtist: spAnswerTrack.artist } : {}) });
+      if (wasOpen) try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open"); } catch (e) {} // 書き込みを待たずに流す。流せなくても判定はそのまま進める
+      await writing;
       if (wasOpen) spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
     }
-    else await roomRef().child("locked/" + pid).set(true);
+    else {
+      const q = S.meta && S.meta.qnum, writing = roomRef().child("locked/" + pid).set(true);
+      const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(b => b.pid !== pid && !(S.locked || {})[b.pid]);
+      if (wasOpen && nobody()) try { resumeAfterJudge(nobody); } catch (e) {}
+      await writing;
+    }
   } catch (e) { if (ok) judgedQnum = null; } // 書き込めなかったときは、もう一度「正解」を押せるように戻す
 }
 async function hostKick(pid){
@@ -1851,7 +1942,7 @@ function attachRoom(){
   listen("meta", v => { S.meta = v; render(); });
   listen("players", v => { S.players = v || {}; render(); });
   listen("buzzes", v => { S.buzzes = v || {}; if (role === "player") buzzSent = !!S.buzzes[myPid]; spotifyWatchBuzzes(); render(); });
-  listen("locked", v => { S.locked = v || {}; render(); });
+  listen("locked", v => { S.locked = v || {}; watchLocked(); render(); });
 }
 
 /* ================= 画面遷移 ================= */
@@ -1906,8 +1997,8 @@ if (localStorage.getItem("introdon_hostroom")) {
 }
 /* Spotify連携のボタンと初期化 */
 $("btnSpConnect").addEventListener("click", spotifyConnect);
-$("btnSpPause").addEventListener("click", () => spotifyPause(false));
-$("btnSpPlay").addEventListener("click", () => { spActivate(); spotifyPlay(); });
+$("btnSpPause").addEventListener("click", () => { hostTouched(true); spotifyPause(false); });
+$("btnSpPlay").addEventListener("click", () => { hostTouched(false); spActivate(); spotifyPlay(); });
 $("btnSpReauth").addEventListener("click", () => { spStopSdk(); spClearTokens(); spotifyConnect(); });
 $("btnSpLoadLists").addEventListener("click", spLoadLists);
 $("spListSel").addEventListener("change", e => {
@@ -1939,9 +2030,14 @@ $("fileInput").addEventListener("change", e => {
 $("fileList").addEventListener("toggle", flRenderNames);
 $("btnFileStart").addEventListener("click", () => flPlayNext(true));
 $("btnFileNext").addEventListener("click", () => flPlayNext(false));
-$("btnFilePause").addEventListener("click", () => flPause(false));
-$("btnFilePlay").addEventListener("click", flResume);
+$("btnFilePause").addEventListener("click", () => { hostTouched(true); flPause(false); });
+$("btnFilePlay").addEventListener("click", () => { hostTouched(false); flResume(); });
 $("fileNow").addEventListener("click", () => { flShowName = !flShowName; flRender(); });
+$("hostNow").addEventListener("click", () => {
+  if (audioSource === "file") flShowName = !flShowName; else spShowName = !spShowName;
+  renderNow();
+});
+["play", "pause", "ended"].forEach(ev => $("fileAudio").addEventListener(ev, renderNow));
 renderSource();
 if (audioSource === "file") flShowMsg("前回選んだ曲は残っていません。音楽ファイルを選び直してください。");
 $("btnSpDisconnect").addEventListener("click", spotifyDisconnect);

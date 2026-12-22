@@ -40,6 +40,9 @@
   body[data-stage="buzzed"]  { --light: #ff8a3c; --light-on: .4; }
   body[data-stage="won"], body[data-stage="correct"] { --light: #ffd666; --light-on: .64; }
   body[data-stage="locked"], body[data-stage="lost"], body[data-stage="closed"] { --light-on: .1; }
+  /* 10秒カウントの終盤（data-heat は turnTick が付ける。5 = 残り5秒以下／3 = 3秒以下／0 = 時間切れ）：照明を赤くし、数字と同じ速さで脈打たせる */
+  body[data-heat] { --light: #ff2a1c; --light-on: .85; } body[data-heat] .light { animation: heat 1s ease-out infinite; } body[data-heat="3"] .light { animation-duration: .5s; }
+  @keyframes heat { from { opacity: 1; } to { opacity: .4; } }
 
   /* ロゴ：イントロの波形がだんだん大きくなって「ドン」 */
   header { max-width: 1240px; margin: 0 auto; padding: 12px 16px 0; }
@@ -141,8 +144,10 @@
   .cd::before { content: ""; position: absolute; top: 9%; right: 9%; bottom: 9%; left: 9%; border-radius: 50%; background: var(--floor); }
   .cd b { position: relative; font-size: calc(var(--cd) * .5); font-weight: 800; }
   .cd i { position: relative; font: 900 calc(var(--cd) * .13)/1.2 var(--display); white-space: nowrap; color: #ffb4ab; } .cd i:empty { display: none; }
-  .cd.hurry { --cdc: #ff5a48; } .cd.hurry b { color: #ff8a7c; } .cd.over { background: #a30f12; }
-  .cd.over b { font-size: calc(var(--cd) * .36); }
+  .cd.hurry { --cdc: #ff3d2e; } .cd.hurry b { color: #ff5a48; animation: cdpulse 1s ease-out infinite; } .cd.rush b { color: #ff3d2e; animation-duration: .5s; }
+  .cd.over { background: #a30f12; } .cd.over b { font-size: calc(var(--cd) * .36); animation: cdblink 1s ease-in-out infinite; }
+  @keyframes cdpulse { from { transform: scale(1.36); } 60%, to { transform: scale(1); } }
+  @keyframes cdblink { 50% { opacity: .2; } }
   .buzzlist .cd { --cd: 62px; }
 
   /* スコア */
@@ -324,6 +329,7 @@
   /* 自分の番：ボタンの代わりに、残り時間を画面の主役にする */
   body[data-stage="turn"] .buzzwrap { display: none; }
   #plTurn { order: 2; margin: auto; padding: 14px 0; } #plTurn .cd { --cd: min(80vw, 50vh, 400px); animation: hit .4s cubic-bezier(.2,1.5,.4,1); box-shadow: 0 0 0 10px rgba(255,201,64,.16), 0 0 60px rgba(255,201,64,.35); }
+  body[data-heat] #plTurn .cd { box-shadow: 0 0 0 10px rgba(255,61,46,.24), 0 0 70px rgba(255,61,46,.6); }
   body[data-stage="scored"] { --light: #a97be0; --light-on: .4; }
   body[data-stage="scored"] #plStatus { background: #2a2038; border: 1px solid #8e63c4; } body[data-stage="scored"] .buzz:disabled { opacity: .45; }
   #plScore { align-self: center; margin: 6px 0 0; padding: 3px 16px; border-radius: 99px; background: var(--panel); font-size: 15px; font-weight: 700; color: var(--onlight); }
@@ -416,6 +422,7 @@
   #scTitle:not(:empty) { margin-top: calc(var(--u) * 1); padding-top: calc(var(--u) * .8); border-top: 3px solid rgba(42,24,0,.35); }
   /* だれの番か＋残り時間 */
   #scTurn { display: flex; align-items: center; gap: calc(var(--u) * 3); padding: calc(var(--u) * 2) calc(var(--u) * 3); border-radius: calc(var(--u) * 1.6); background: linear-gradient(100deg, #57400d, #2b2012); box-shadow: inset 0 0 0 calc(var(--u) * .35) var(--gold); animation: hit .35s cubic-bezier(.2,1.5,.4,1); }
+  body[data-heat] #scTurn { background: linear-gradient(100deg, #6a1210, #2b1216); box-shadow: inset 0 0 0 calc(var(--u) * .5) #ff3d2e; } body[data-heat] #scTurnLabel { color: #ffb4ab; }
   #scTurn .cd { --cd: calc(var(--u) * 21); } #scTurn .who { flex: 1; min-width: 0; }
   #scTurnLabel { margin: 0; font-size: calc(var(--u) * 2.8); font-weight: 800; color: var(--gold); line-height: 1.4; } #scTurnName { margin: 0; font-size: calc(var(--u) * 8.4); font-weight: 900; line-height: 1.25; }
   #scArtistGot { margin: 0; font-size: calc(var(--u) * 3); }
@@ -1054,20 +1061,65 @@ function listen(path, cb){
 }
 function unlistenAll(){ listeners.forEach(({ ref, cb }) => { try { ref.off("value", cb); } catch (e) {} }); listeners = []; }
 
-/* ---------- 効果音（ホストのみ・WebAudio） ---------- */
+/* ---------- 効果音（WebAudio で合成。どの端末でも、自分の画面に合わせて鳴らす） ----------
+   音を出せない端末では何も鳴らさずに進む。解放前の音をためておくと解放した瞬間にまとめて鳴るので、間に合わなかった音は捨てる */
 let AC = null;
-function tone(freq, delay, dur){
+function audioUnlock(){ // 操作の中で呼ぶと音を出せる状態になる。電話などで止められた後も、次の操作で戻る
   try {
     if (!AC) AC = new (window.AudioContext || window.webkitAudioContext)();
-    if (AC.state === "suspended") AC.resume();
-    const t = AC.currentTime + delay, o = AC.createOscillator(), g = AC.createGain();
-    o.type = "sine"; o.frequency.value = freq;
-    g.gain.setValueAtTime(0.18, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-    o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
-  } catch (e) {}
+    return AC.state === "running" ? null : Promise.resolve(AC.resume()).catch(() => {});
+  } catch (e) { return null; }
 }
-const sndBuzz = () => tone(880, 0, 0.12);
-const sndCorrect = () => [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => tone(f, i * 0.09, 0.16));
+["touchend", "click", "keydown"].forEach(ev => document.addEventListener(ev, audioUnlock, true));
+/* notes：[高さHz, 開始（秒）, 長さ（秒）, 音量, 波形, 保つ割合] の並び。保つ割合までは同じ音量で、そこから消えていく */
+function playNotes(notes){
+  const put = () => {
+    try {
+      const now = AC.currentTime; // 1回だけ読み、和音や間隔がずれないようにする
+      notes.forEach(([freq, delay, dur, vol = 0.18, type = "sine", hold = 0]) => {
+        const t = now + delay, o = AC.createOscillator(), g = AC.createGain();
+        o.type = type; o.frequency.value = freq;
+        g.gain.setValueAtTime(vol, t); if (hold) g.gain.setValueAtTime(vol, t + dur * hold);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        o.connect(g); g.connect(AC.destination); o.start(t); o.stop(t + dur);
+      });
+    } catch (e) {}
+  };
+  const asked = Date.now(), waiting = audioUnlock();
+  if (!waiting) { if (AC && AC.state === "running") put(); return; }
+  waiting.then(() => { if (AC.state === "running" && Date.now() - asked < 300) put(); });
+}
+const sndBuzz = () => playNotes([[880, 0, 0.12]]);
+/* 正解：「ピンポン」（ミ→ド）を reps 回くり返し、finish 秒の和音（ドミソドミ）を重ねた「ピンポーン！！」で終わる。finish が 0 ならくり返しだけ */
+const PING = 1318.51, PONG = 1046.5;
+function sndCorrect(reps, finish){
+  const notes = [], pair = at => notes.push([PING, at, 0.3, 0.2, "triangle"], [PONG, at + 0.19, 0.36, 0.2, "triangle"]);
+  for (let i = 0; i < reps; i++) pair(i * 0.4);
+  if (finish) {
+    const at = reps * 0.4;
+    notes.push([PING, at, 0.3, 0.22, "triangle"]);
+    [523.25, 659.25, 783.99, PONG, PING].forEach(f => notes.push([f, at + 0.19, finish, 0.11, "triangle", 0.3]));
+  }
+  playNotes(notes);
+}
+const sndWrong = () => playNotes([[175, 0, 0.14, 0.13, "square", 0.8], [175, 0.2, 0.42, 0.13, "square", 0.8]]);
+const sndTick = n => playNotes([n > 5 ? [1000, 0, 0.05, 0.05, "triangle"] : n > 3 ? [1400, 0, 0.07, 0.14, "triangle"] : [2300 - n * 150, 0, 0.09, 0.22, "triangle"]]);
+const sndTimeUp = () => playNotes([[2400, 0, 0.09, 0.16, "square", 0.6], [2400, 0.14, 0.14, 0.16, "square", 0.6]]);
+/* 判定の音。部屋の変化を見て、ホスト・スクリーン・当てた（外した）本人の端末で鳴らす。最初に見た状態は基準にするだけで、入り直しや途中入室では鳴らさない */
+let sndPrev = null;
+function watchSounds(){
+  const m = S.meta;
+  if (!m || !S.loaded.has("locked")) return;
+  const was = sndPrev, room = roomCode, out = Object.keys(S.locked || {});
+  sndPrev = { state: m.state, artist: m.artist ? m.qnum + "/" + m.artist.pid : "", out };
+  if (!was) return;
+  const forMe = pid => role !== "player" || pid === myPid;
+  if (m.state === "judged" && was.state !== "judged" && forMe(m.winnerId)) { if (m.winPoints === 2) sndCorrect(2, 1); else sndCorrect(3, 1.1); }
+  if (sndPrev.artist && sndPrev.artist !== was.artist && forMe(m.artist.pid)) sndCorrect(1, 0);
+  // 不正解とアーティストのみ正解は、どちらも locked に入る。正解の知らせ（meta/artist）が後から届くことがあるので、少し待って見分ける
+  if (role !== "screen") out.filter(pid => !was.out.includes(pid) && forMe(pid)).forEach(pid =>
+    setTimeout(() => { if (roomCode === room && (S.locked || {})[pid] && !gotArtist(pid)) sndWrong(); }, role === "host" ? 0 : 200));
+}
 
 /* ================= Spotify連携（Authorization Code with PKCE・バックエンドなし） =================
    ホストの Spotify を、1位の早押しで自動一時停止する。トークンはこの端末の localStorage にのみ保存する。 */
@@ -1933,7 +1985,7 @@ function autoPause(again){ // again：同じ問題での2回目以降。鳴っ�
   // 2回目の停止が（もう止まっていて）失敗しても、流せないままの前の停止を有効とする（1位が抜けて押し直しになったときなど）
   autoStop = before === true || now === true ? true : before && now ? Promise.all([before, now]).then(oks => oks.some(Boolean)) : before || now || null;
 }
-function resumeAfterJudge(still){ // still：まだ流してよいか
+function resumeAfterJudge(still, delayMs){ // still：まだ流してよいか。delayMs：正解ファンファーレが鳴り終わるまで再開を遅らせる
   const stopped = autoStop, seq = ++autoResumeSeq;
   autoStop = null;
   if (!stopped) return;
@@ -1943,8 +1995,12 @@ function resumeAfterJudge(still){ // still：まだ流してよいか
     audio().resume(still).then(ok => { if (ok && resumingStop === stopped) resumingStop = null; }).catch(() => {});
   };
   audio().prime();
-  if (stopped === true) go(); // ファイルは、ボタンを押した処理の中で流す（iOS の再生許可のため）
-  else stopped.then(ok => { if (ok && seq === autoResumeSeq && role === "host" && still()) go(); }).catch(() => {}); // Spotify は、停止がまだ届いていなければ済むのを待つ
+  const later = fn => { // 遅らせる間も、問題が進んでいたら流さない
+    if (delayMs > 0) setTimeout(() => { if (seq === autoResumeSeq && role === "host" && still()) fn(); }, delayMs);
+    else fn();
+  };
+  if (stopped === true) later(go); // ファイルは、ボタンを押した処理の中で流すのが本来（iOS の再生許可）。遅らせるときは許可済みの要素をタイマーで流す
+  else stopped.then(ok => { if (ok && seq === autoResumeSeq && role === "host" && still()) later(go); }).catch(() => {}); // Spotify は、停止がまだ届いていなければ済むのを待つ
 }
 function setSource(name){
   if (name === audioSource) return;
@@ -2025,7 +2081,7 @@ let myPid = null;
 let myName = "";
 let S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() }; // loaded は届いた種類。 監視中の部屋の状態
 let buzzSent = false;      // この問題で自分が押したか（ローカルガード）
-let prevBuzzPids = new Set(), prevState = null;
+let prevBuzzPids = new Set();
 
 function sortedBuzzes(){
   return Object.keys(S.buzzes || {}).map(pid => ({ pid, name: S.buzzes[pid].name, at: S.buzzes[pid].at || 0 }))
@@ -2120,17 +2176,26 @@ function syncTurn(){ // ホストだけ：いまの回答者と meta/turn が食
     roomRef().child("meta").update({ turn: newTurn(want) }).catch(() => {});
   });
 }
+let cdKey = "", cdLast = null;                   // 音を鳴らすために覚えておく、いまの番（問題番号と人）と、最後に見た残り秒数
 function turnTick(){
-  const tn = S.meta && S.meta.state === "open" && S.meta.turn;
+  const tn = S.meta && S.meta.state === "open" && S.meta.turn, ans = role && tn ? currentAnswerer() : null;
+  const shown = !!ans && ans.pid === tn.pid && (role !== "player" || tn.pid === myPid); // この画面にカウントが出ているか
+  if (!shown) { cdKey = ""; if (document.body.dataset.heat) delete document.body.dataset.heat; }
   if (!role || !tn) return;
-  const sec = tn.sec || TURN_SEC, left = Math.max(0, Math.min(sec, (tn.at + sec * 1000 - Date.now() - clockOffset) / 1000)), n = String(Math.ceil(left));
+  const sec = tn.sec || TURN_SEC, left = Math.max(0, Math.min(sec, (tn.at + sec * 1000 - Date.now() - clockOffset) / 1000)), n = Math.ceil(left);
   document.querySelectorAll("[data-cd]").forEach(el => {
     const b = el.querySelector("b"), i = el.querySelector("i"), over = left <= 0;
     el.style.setProperty("--p", (left / sec * 100).toFixed(1));
-    if (b.textContent !== n) b.textContent = n;
+    if (b.textContent !== String(n)) b.textContent = n;
     if ((i.textContent !== "") !== over) i.textContent = over ? "時間切れ" : "";
-    el.classList.toggle("hurry", left <= 3); el.classList.toggle("over", over);
+    el.classList.toggle("hurry", n <= 5); el.classList.toggle("rush", n <= 3); el.classList.toggle("over", over);
   });
+  if (!shown) return;
+  const heat = n > 5 ? "" : n > 3 ? "5" : n > 0 ? "3" : "0";
+  if ((document.body.dataset.heat || "") !== heat) { if (heat) document.body.dataset.heat = heat; else delete document.body.dataset.heat; }
+  const key = S.meta.qnum + "/" + tn.pid;
+  if (cdKey !== key || n > cdLast + 1) { cdKey = key; cdLast = n; if (n) sndTick(n); return; } // 時間切れの後に開いた画面では鳴らさない
+  if (n < cdLast) { cdLast = n; if (n) sndTick(n); else sndTimeUp(); } // 時計の補正で1秒戻っても、同じ秒を2回鳴らさない
 }
 setInterval(turnTick, 100);
 const CD_HTML = "<div class=\"cd\" data-cd><b></b><i></i></div>";
@@ -2199,7 +2264,7 @@ function enterHost(){
   show("scr-host");
   $("hostCode").textContent = roomCode;
   renderQr($("hostQr"), roomCode);
-  prevBuzzPids = new Set(); prevState = null;
+  prevBuzzPids = new Set();
   spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true;
   hostTouched(false);
   attachRoom();
@@ -2252,12 +2317,11 @@ function hostRender(){
   $("playerList").innerHTML = Object.keys(players).map(pid =>
     "<li><span class=\"pname\">" + esc(players[pid].name) + "</span>" +
     "<button class=\"kbtn\" data-kick=\"" + pid + "\">削除</button></li>").join("");
-  // 効果音：新しい早押し／正解
+  // 効果音：新しい早押し（判定の音は watchSounds）
   if (role === "host") {
     const now = new Set(buzzes.map(b => b.pid));
     if (meta.state === "open" && [...now].some(p => !prevBuzzPids.has(p))) sndBuzz();
-    if (meta.state === "judged" && prevState !== "judged") sndCorrect();
-    prevBuzzPids = now; prevState = meta.state;
+    prevBuzzPids = now;
   }
 }
 async function hostStart(){
@@ -2341,7 +2405,7 @@ async function hostJudge(pid, kind){
     if (done) {
       const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name, winPoints: POINTS[kind], turn: null, ...gain,
         ...(spAnswerTrack ? { answerTitle: spAnswerTrack.name, answerArtist: spAnswerTrack.artist } : {}) });
-      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open"); } catch (e) {} // 書き込みを待たずに流す。流せなくても判定はそのまま進める
+      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open", kind === "ok" ? 2400 : 1900); } catch (e) {} // ファンファーレ（大正解は約2.3秒・曲のみは約1.8秒）が終わってから流す。流せなくても判定はそのまま進める
       await writing;
       spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
     }
@@ -2351,7 +2415,7 @@ async function hostJudge(pid, kind){
       Object.keys(gain).forEach(k => { up["meta/" + k] = gain[k]; });
       const writing = roomRef().update(up);
       const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(x => x.pid !== pid && !isOut(x.pid));
-      if (nobody()) try { resumeAfterJudge(nobody); } catch (e) {}
+      if (nobody()) try { resumeAfterJudge(nobody, 650); } catch (e) {} // アーティストのみ正解のピンポン（約0.55秒）が終わってから流す
       await writing;
     }
   } catch (e) { if (done) judgedQnum = null; } // 書き込めなかったときは、もう一度押せるように戻す
@@ -2594,7 +2658,8 @@ function scSpButton(){
 /* ================= 部屋の監視（共通） ================= */
 function attachRoom(){
   S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() };
-  const render = () => { if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); };
+  sndPrev = null;
+  const render = () => { if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); watchSounds(); };
   const off = db.ref(".info/serverTimeOffset"), offCb = off.on("value", s => { clockOffset = s.val() || 0; });
   listeners.push({ ref: off, cb: offCb });
   listen("meta", v => { S.meta = v; render(); });

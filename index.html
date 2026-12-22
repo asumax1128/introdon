@@ -176,15 +176,102 @@
   .nowplaying { display: block; width: 100%; min-height: 50px; border: 1px solid #2f7d50; color: var(--ivory); font-weight: 700; text-align: left; cursor: pointer;
                 padding: 10px 12px; border-radius: 10px; background: #12301f; font-size: 16px; line-height: 1.4; overflow-wrap: anywhere; }
 
-  /* 使い方：長い文章なので、照明の上に無地の面を敷いて読みやすくする */
-  #scr-help { max-width: 720px; padding-bottom: 0; line-height: 1.8; overflow-wrap: anywhere; }
-  #scr-help h2 { margin: 6px 0 14px; font-size: 28px; font-weight: 900; line-height: 1.3; }
-  #scr-help h3 { margin: 0; padding: 18px 16px 6px; font-size: 19px; line-height: 1.45; color: var(--gold); background: var(--panel); border-radius: 14px 14px 0 0; }
-  #scr-help h3 ~ p, #scr-help ul, #scr-help ol { margin: 0; padding: 4px 16px 10px; background: var(--panel); }
-  #scr-help ul, #scr-help ol { padding-left: 42px; }
-  #scr-help li { margin: 0 0 8px; }
-  #scr-help li::marker { color: var(--gold); font-weight: 800; }
-  #scr-help h3:not(:first-of-type) { margin-top: 14px; }
+  /* 使い方：図 → 判定と得点 → 用意するもの → 役割ごとの手順 → 折りたたみ（details）の順。
+     色は役割で決める：出題者＝金、参加者＝赤、スクリーン＝青。判定の色は実際の判定ボタンと同じ */
+  #scr-help { --host: var(--gold); --player: #ff6b5e; --screen: #9db0f5; max-width: 1080px; padding-bottom: 0; line-height: 1.75; overflow-wrap: anywhere; }
+  #scr-help b, #scr-help small, #scr-help .hp-badges p, #scr-help .hp-chain li, #scr-help .hp-btns span, #scr-help .hp-note { word-break: auto-phrase; }
+  #scr-help p, #scr-help ul, #scr-help ol, #scr-help dl, #scr-help dd { margin: 0; padding: 0; } #scr-help ul, #scr-help ol { list-style: none; }
+  #scr-help i { font-style: normal; } #scr-help small { font-size: 14px; font-weight: 600; }
+  #scr-help h2 { margin: 6px 0 10px; font-size: 32px; font-weight: 900; line-height: 1.3; }
+  #scr-help h3 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin: 36px 0 14px; font-size: 23px; font-weight: 900; line-height: 1.4; color: var(--ivory); }
+  #scr-help h3::before { content: ""; width: 7px; height: 1.1em; border-radius: 4px; background: var(--red); transform: skewX(-12deg); } #scr-help h3 small { color: var(--onlight); }
+  #scr-help h4 { margin: 0; font-size: 21px; font-weight: 900; line-height: 1.35; }
+  #scr-help kbd { display: inline-block; margin: 1px 2px; padding: 0 8px; font: inherit; font-weight: 800; line-height: 1.6; color: var(--ivory); background: #3a2f45; border-radius: 7px; box-shadow: 0 2px 0 #0009; }
+  .hp-lead p { font-size: 17px; } .hp-lead p b { color: var(--gold); }
+  .hp-pills { display: flex; flex-wrap: wrap; gap: 8px; } #scr-help .hp-pills { margin-top: 12px; }
+  .hp-pills li { padding: 5px 14px; border-radius: 99px; background: var(--panel2); font-size: 15px; } .hp-pills b { color: var(--gold); }
+
+  .hp-flow { counter-reset: s; display: grid; gap: 18px; }
+  .hp-flow li { counter-increment: s; position: relative; display: flex; align-items: center; gap: 14px; min-height: 64px; padding: 4px 16px 4px 12px; border-radius: 14px; background: var(--panel2); }
+  .hp-flow li::before { content: counter(s); flex: none; width: 1.1em; text-align: center; font: 800 26px/1 var(--num); color: var(--gold); }
+  .hp-flow li:not(:last-child)::after { content: ""; position: absolute; left: 50%; bottom: -14px; width: 20px; height: 10px; margin-left: -10px; background: var(--gold); -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  .hp-flow b { font-size: 19px; font-weight: 900; line-height: 1.35; } .hp-flow b small { display: block; color: var(--gold); }
+  .hp-ic { flex: none; display: grid; place-items: center; width: 60px; height: 56px; } .hp-ic svg { width: 48px; height: 48px; fill: none; } .hp-em { font-size: 38px; line-height: 1; }
+  .hp-buzz { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; font-size: 11px; font-weight: 900; color: #fff; background: radial-gradient(circle at 50% 30%, #ff6a55, #d92a1f 60%); box-shadow: 0 4px 0 #7a0d0f; white-space: nowrap; }
+  .hp-ring { display: grid; place-items: center; width: 54px; height: 54px; border-radius: 50%; font: 800 23px/1 var(--num); background: radial-gradient(var(--floor) 61%, transparent 63%), conic-gradient(var(--gold) 82%, #5a4b63 0); }
+  .hp-plus { font: 800 30px/1 var(--num); color: var(--gold); white-space: nowrap; }
+
+  .hp-judge { display: grid; gap: 14px; }
+  .hp-jg { padding: 14px; border-radius: 16px; background: var(--panel); }
+  .hp-badges { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .hp-badges p { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; padding: 8px 6px 11px !important; border-radius: 12px; color: #fff; font-size: 16px; font-weight: 900; line-height: 1.35; text-align: center; text-wrap: balance; }
+  .hp-badges p b { font: 800 46px/1.15 var(--num); } #scr-help .hp-badges small { margin-left: 2px; font: 900 18px/1 var(--display); }
+  #scr-help .ok { background: #0b6b3a; } #scr-help .title { background: #1c5fae; } #scr-help .artist { background: #6f3fa6; } #scr-help .ng { background: #c02a2a; }
+  .hp-chain { display: grid; gap: 24px; } #scr-help .hp-chain { margin-top: 14px; }
+  .hp-chain li { position: relative; padding: 9px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 16px; font-weight: 800; line-height: 1.5; text-align: center; text-wrap: balance; } .hp-chain small { display: block; color: var(--onlight); }
+  .hp-chain li + li::before { content: ""; position: absolute; left: 50%; top: -18px; width: 20px; height: 11px; margin-left: -10px; background: var(--dim); -webkit-clip-path: polygon(0 0, 100% 0, 50% 100%); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+  #scr-help .hp-note { margin-top: 14px; padding: 11px 14px; border-radius: 12px; background: #3a2b10; font-weight: 800; text-align: center; }
+
+  .hp-prep { display: grid; gap: 14px; }
+  .hp-map { display: grid; grid-template-columns: 1fr 1fr; gap: 0 26px; padding: 16px 14px; border-radius: 16px; background: var(--panel); }
+  .hp-dev { --c: var(--dim); position: relative; display: flex; flex-direction: column; align-items: center; padding: 10px 6px; border: 2px solid var(--c); border-radius: 14px; text-align: center; line-height: 1.4; background: var(--floor); }
+  .hp-dev svg { height: 52px; fill: none; stroke: var(--c); stroke-width: 2.5; stroke-linecap: round; } .hp-dev svg .f { fill: var(--c); stroke: none; }
+  .hp-dev b { margin-top: 4px; font-size: 17px; font-weight: 900; color: var(--c); } .hp-dev small { text-wrap: balance; } #scr-help .hp-em2 { margin-top: 4px; color: var(--c); }
+  .hp-dev.host { --c: var(--host); } .hp-dev.player { --c: var(--player); } .hp-dev.screen { --c: var(--screen); } .hp-dev.spk, .hp-dev.screen { border-style: dashed; }
+  .hp-dev.spk::before { content: ""; position: absolute; right: 100%; top: 50%; width: 28px; border-top: 3px dotted var(--dim); }
+  .hp-net { grid-column: 1 / -1; position: relative; margin: 20px 0; padding: 6px 10px; border-radius: 14px; background: var(--panel2); font-weight: 800; line-height: 1.45; text-align: center; } .hp-net small { display: block; }
+  .hp-net::before { content: ""; position: absolute; left: calc(25% - 8px); bottom: 100%; height: 20px; border-left: 3px solid var(--gold); }
+  .hp-net::after { content: ""; position: absolute; left: calc(25% - 8px); right: calc(25% - 8px); top: 100%; height: 20px; border: solid var(--line); border-width: 0 3px; }
+  .hp-src { padding: 16px !important; border-radius: 16px; background: var(--panel); }
+  .hp-src ul { display: grid; gap: 12px; align-content: space-around; } #scr-help .hp-src ul { margin-top: 12px; } #scr-help .hp-src h4 { font-size: 18px; color: var(--gold); }
+  .hp-src li { display: flex; align-items: center; gap: 12px; line-height: 1.55; } .hp-src b { font-weight: 800; }
+  .hp-src i { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 12px; background: var(--panel2); font-size: 24px; line-height: 1; }
+
+  .hp-roles { display: grid; gap: 16px; }
+  .hp-role { --c: var(--host); padding: 0 16px 18px; border-radius: 16px; background: var(--panel); border-top: 6px solid var(--c); } .hp-role.player { --c: var(--player); } .hp-role.screen { --c: var(--screen); }
+  #scr-help .hp-role h4 { display: flex; flex-wrap: wrap; align-items: center; gap: 0 10px; padding: 14px 0; font-size: 24px; color: var(--c); } .hp-role h4 i { font-size: 30px; line-height: 1; } .hp-role h4 small { color: var(--onlight); }
+  .hp-steps { --n: var(--c, var(--gold)); counter-reset: s; display: grid; gap: 20px; }
+  .hp-steps > li { counter-increment: s; position: relative; min-height: 42px; padding-left: 56px; }
+  .hp-steps > li::before { content: counter(s); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 50%; font: 800 24px/1 var(--num); color: #160d05; background: var(--n); }
+  .hp-steps > li:not(:last-child)::after { content: ""; position: absolute; left: 20px; top: 48px; bottom: -14px; border-left: 2px solid var(--line); }
+  .hp-steps > li > b { display: block; padding: 5px 0 3px; font-size: 18px; font-weight: 900; line-height: 1.6; }
+  .hp-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0; }
+  .hp-btns span { display: grid; align-content: center; min-height: 54px; padding: 5px; border-radius: 10px; font-size: 15px; font-weight: 800; line-height: 1.3; text-align: center; text-wrap: balance; color: #fff; }
+  #scr-help .hp-intro { margin-bottom: 16px; }
+  #scr-help .hp-tip { margin-top: 12px; padding: 10px 14px; border-radius: 12px; background: var(--panel2); }
+  #scr-help .hp-warn { padding: 10px 14px; border-left: 5px solid var(--gold); border-radius: 4px 12px 12px 4px; background: #3a2b10; }
+
+  .hp-fold { margin: 12px 0; border-radius: 16px; background: var(--panel); }
+  .hp-fold summary { display: flex; align-items: center; gap: 14px; min-height: 76px; padding: 12px 16px; border-radius: 16px; font-size: 19px; font-weight: 900; line-height: 1.45; list-style: none; cursor: pointer; } .hp-fold summary::-webkit-details-marker { display: none; }
+  .hp-fold summary i { flex: none; font-size: 30px; line-height: 1; } .hp-fold summary span { flex: 1; min-width: 0; } .hp-fold summary small { display: block; color: var(--dim); }
+  .hp-fold summary::after { content: ""; flex: none; width: 11px; height: 11px; margin: 0 6px; border: solid var(--gold); border-width: 0 4px 4px 0; transform: translateY(-3px) rotate(45deg); }
+  .hp-fold[open] summary::after { transform: translateY(3px) rotate(225deg); }
+  .hp-in { display: grid; gap: 18px; padding: 4px 16px 18px; } #scr-help .hp-in .hp-tip { margin: 0; }
+  .hp-qa { display: grid; gap: 12px; } .hp-qa div { padding: 12px 16px; border-radius: 12px; background: var(--panel2); } .hp-qa dt { font-size: 17px; font-weight: 900; color: var(--gold); }
+
+  /* スマホ：流れの図は3列×2段（段の終わりの矢印と番号で続きを示す）。全体を短く詰める */
+  @media (max-width: 699px) {
+    #scr-help h3 { margin: 28px 0 12px; }
+    .hp-flow { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px 18px; }
+    .hp-flow li { flex-direction: column; gap: 4px; padding: 8px 3px 10px; text-align: center; } .hp-flow li::before { font-size: 20px; } .hp-flow b { font-size: 15px; text-wrap: balance; }
+    .hp-flow li:not(:last-child)::after { -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .hp-flow li:not(:last-child)::after { left: auto; right: -14px; bottom: auto; top: 50%; width: 10px; height: 18px; margin: -9px 0 0; }
+    .hp-badges p { padding: 4px 4px 8px !important; } .hp-badges p b { font-size: 36px; } .hp-jg { padding: 12px; }
+    .hp-chain { gap: 18px; } #scr-help .hp-chain { margin-top: 10px; } .hp-chain li { padding: 5px 10px; } .hp-chain li + li::before { top: -15px; }
+    .hp-steps { gap: 14px; } .hp-steps > li { padding-left: 50px; min-height: 38px; } .hp-steps > li::before { width: 38px; height: 38px; font-size: 22px; } .hp-steps > li > b { padding-top: 3px; } .hp-steps > li:not(:last-child)::after { left: 18px; top: 42px; bottom: -10px; }
+    #scr-help .hp-role { padding: 0 14px 14px; line-height: 1.7; } #scr-help .hp-role h4 { padding: 10px 0; } .hp-net { margin: 14px 0; } .hp-net::before, .hp-net::after { height: 14px; } .hp-map { padding: 12px; } .hp-dev { padding: 8px 4px; } .hp-dev svg { height: 44px; }
+  }
+  @media (min-width: 700px) {
+    .hp-flow { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px; }
+    .hp-flow li { flex-direction: column; gap: 8px; padding: 14px 6px 16px; text-align: center; } .hp-flow b { font-size: 17px; text-wrap: balance; }
+    .hp-flow li:not(:last-child)::after { left: auto; right: -18px; bottom: auto; top: 50%; width: 12px; height: 22px; margin: -11px 0 0; -webkit-clip-path: polygon(0 0, 100% 50%, 0 100%); clip-path: polygon(0 0, 100% 50%, 0 100%); }
+    .hp-judge, .hp-prep { grid-template-columns: 1fr 1fr; } .hp-src { display: flex; flex-direction: column; } .hp-src ul { flex: 1; }
+    .hp-jg { display: flex; flex-direction: column; } .hp-chain { flex: 1; align-content: start; }
+  }
+  @media (min-width: 900px) {
+    .hp-roles { grid-template-columns: 1fr 1fr; } .hp-role { padding: 0 22px 22px; } .hp-role.host { grid-row: 1 / 3; }
+    .hp-qa { grid-template-columns: 1fr 1fr; } .hp-in { padding: 4px 22px 22px; }
+  }
   .helpback { position: sticky; bottom: 0; margin-top: 14px; padding: 8px 0 calc(14px + env(safe-area-inset-bottom)); background: var(--floor); }
   .helpback .bigbtn { margin: 0; }
 
@@ -409,53 +496,122 @@
 <!-- 使い方（読むだけの画面。部屋やゲームの状態とは無関係） -->
 <section id="scr-help" class="scr hidden">
   <h2>使い方</h2>
-  <h3>このアプリでできること</h3>
-  <p>曲のイントロを流して、スマホで早押しするイントロクイズができます。出題者1人に対して、参加者は40人くらいまでが目安です。正解すると、全員の画面に曲名とアーティスト名が表示されます。</p>
+  <div class="hp-lead">
+    <p>曲のイントロを流して、スマホで早押しする<b>イントロクイズ</b>ができます。正解すると、全員の画面に曲名とアーティスト名が表示されます。</p>
+    <ul class="hp-pills"><li>🎤 出題者 <b>1人</b></li><li>🙋 参加者 <b>40人くらいまで</b>が目安</li></ul>
+  </div>
+
+  <h3>1問の流れ</h3>
+  <ol class="hp-flow">
+    <li><span class="hp-ic"><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M7 29v6M15 23v12M23 17v18M31 11v24M39 5v30" stroke="#ffc940" stroke-width="5" stroke-linecap="round"/></svg></span><b>曲が流れる</b></li>
+    <li><span class="hp-ic"><span class="hp-buzz" aria-hidden="true">早押し！</span></span><b>分かった人が押す</b></li>
+    <li><span class="hp-ic"><span class="hp-ring" aria-hidden="true">10</span></span><b>曲が止まる<small>10秒カウント</small></b></li>
+    <li><span class="hp-ic hp-em" aria-hidden="true">🎤</span><b>答える</b></li>
+    <li><span class="hp-ic"><span class="hp-plus" aria-hidden="true">＋3</span></span><b>判定で点数が入る</b></li>
+    <li><span class="hp-ic hp-em" aria-hidden="true">⏭</span><b>次の曲へ</b></li>
+  </ol>
+
+  <h3>判定と得点</h3>
+  <div class="hp-judge">
+    <div class="hp-jg end">
+      <div class="hp-badges"><p class="ok"><b>3<small>点</small></b>大正解</p><p class="title"><b>2<small>点</small></b>曲のみ正解</p></div>
+      <ol class="hp-chain"><li>その問題は終わり</li><li>曲の続きが流れる</li></ol>
+    </div>
+    <div class="hp-jg go">
+      <div class="hp-badges"><p class="artist"><b>1<small>点</small></b>アーティストのみ正解</p><p class="ng"><b>0<small>点</small></b>不正解</p></div>
+      <ol class="hp-chain"><li>押した人は、その問題ではもう押せない</li><li>次の順位の人に移る<small>ほかに押している人がいなければ、曲の続きが流れる</small></li></ol>
+    </div>
+  </div>
+  <p class="hp-note">⏱ カウントが0になっても、自動では移りません。</p>
+
   <h3>用意するもの</h3>
-  <ul>
-    <li>出題者のスマホかタブレット（曲を流すのもこの端末です）</li>
-    <li>参加者全員のスマホかタブレット</li>
-    <li>全員の端末の通信（Wi-Fiかモバイル回線）</li>
-    <li>音を大きくしたいときはスピーカー（Bluetoothでつなげます）</li>
-  </ul>
-  <p>曲を流すには、出題者の端末で「Spotify」と連携するか、端末の中にある音楽ファイルを使います。どちらも使わずに、別の機械で曲を流して早押しだけに使うこともできます。</p>
-  <h3>出題者の手順</h3>
-  <ol>
-    <li>タイトル画面で「ホスト（先生）」を押し、「部屋を作る」を押すと、4文字の部屋コードが出ます。参加者に伝えてください。</li>
-    <li>曲の用意をします（下の「曲の流し方」を見てください）。</li>
-    <li>「早押し開始」を押すと、早押しの受付と曲の再生が同時に始まります。</li>
-    <li>誰かが押すと曲が止まり、10秒のカウントが始まります。答えを聞いて「大正解」（3点）「曲のみ正解」（2点）「アーティストのみ正解」（1点）「不正解」のどれかを押してください。大正解と曲のみ正解では、その問題は終わって曲の続きが流れます。アーティストのみ正解（1点）と不正解のときは、押した人はその問題ではもう押せなくなり、次の順位の人に移ります。ほかに押している人がいなければ、曲の続きが流れます。カウントが0になっても、自動では移りません。</li>
-    <li>「次の問題へ」を押すと受付がリセットされます。正解したあとは次の曲が待機しているので、そのまま「早押し開始」を押せば次の問題が始まります。</li>
-  </ol>
-  <h3>参加者の手順</h3>
-  <ol>
-    <li>タイトル画面で「プレイヤー（生徒）」を押し、名前と部屋コードを入れて「入室する」を押します。部屋のQRコードをスマホのカメラで読み取ると、部屋コードが入力された状態で入室画面が開きます。</li>
-    <li>「早押し受付中」になったら、大きなボタンが押せるようになります。分かったらすぐに押してください。押した順番はサーバー時刻で決まります。</li>
-    <li>自分の番が来たら答えてください。正解すると全員の画面に結果と曲名が出ます。</li>
-  </ol>
-  <h3>スクリーン表示（大きな画面に映すとき）</h3>
-  <p>教室のプロジェクターなどに映すときは、映す側の端末でタイトル画面の「スクリーン表示」を押し、部屋コードを入れて「スクリーンに表示する」を押してください。早押しの順位と答えが大きく表示される、観戦専用の画面になります。この画面からは操作できません。出題者は手元のスマホで操作し、曲名も手元だけで確認するのがおすすめです。スクリーン表示のパソコンから曲を流すこともできます。スクリーン表示の画面でSpotifyと連携すると、そのパソコンが再生先として選べるようになります。</p>
-  <h3>曲の流し方（Spotify）</h3>
-  <ol>
-    <li>ホスト画面で「Spotifyと連携する」を押し、画面の案内に沿って許可します（Spotifyプレミアムが必要です）。</li>
-    <li>「プレイリストを読み込む」を押してプレイリストを選ぶと、曲がシャッフルされて順番が決まります。</li>
-    <li>注意：他の人が作った公開プレイリストは、そのままでは中身が読めません。Spotifyアプリで全曲を自分の新しいプレイリストにコピーすると、自分のプレイリストとして読み込めます。</li>
-  </ol>
-  <p>※ 現在、Spotify連携は開発者として登録されたアカウントでのみ使えます。</p>
-  <h3>曲の流し方（ファイル）</h3>
-  <ol>
-    <li>ホスト画面で音源を「ファイル」に切り替え、「音楽ファイルを選ぶ」から端末の中の音楽ファイルを複数選びます。</li>
-    <li>曲名とアーティスト名は、ファイルのタグ情報から自動で付けます。タグがない場合はファイル名から付けます（「アーティスト名 - 曲名」というファイル名だと正確に分かれます）。</li>
-    <li>注意：ページを再読み込みすると、選んだファイルは保持できません。選び直してください。ファイルがどこかへ送信されることはありません。</li>
-  </ol>
-  <h3>困ったとき</h3>
-  <ul>
-    <li>部屋が作れない・入室できない：通信がつながっているか確認してください。学校のWi-Fiでは、フィルタリングで接続が止められることがあります。その場合はモバイル回線で試してください。</li>
-    <li>曲が流れない（Spotify）：Spotifyアプリで何か曲を再生できる状態か、出題者の端末が再生先に選ばれているかを確認してください。</li>
-    <li>曲が流れない（ファイル）：ファイルが選び直しになっていないか確認してください。再読み込みした後は選び直しが必要です。</li>
-    <li>早押しが押せない：「早押し受付中」のときだけ押せます。不正解になった問題では、その問題の間は押せません。</li>
-    <li>早押しには通信が必要です。ファイル再生だけは通信なしでも曲が流れますが、早押しの受付と順位付けには通信が要ります。</li>
-  </ul>
+  <div class="hp-prep">
+    <div class="hp-map">
+      <div class="hp-dev host"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="14" y="4" width="20" height="40" rx="4"/><path d="M21 38h6"/><path class="f" d="M21 16v12l10-6z"/></svg><b>出題者</b><small>スマホかタブレット</small><small class="hp-em2">曲を流すのもこの端末です</small></div>
+      <div class="hp-dev spk"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="5" width="24" height="38" rx="4"/><circle cx="24" cy="29" r="7"/><circle class="f" cx="24" cy="14" r="2.5"/></svg><b>スピーカー</b><small>音を大きくしたいとき</small><small class="hp-em2">Bluetoothでつなげます</small></div>
+      <div class="hp-net">📶 全員の端末の通信<small>Wi-Fiかモバイル回線</small></div>
+      <div class="hp-dev player"><svg viewBox="0 0 72 48" aria-hidden="true"><rect x="3" y="10" width="17" height="33" rx="3.5"/><rect x="27.5" y="5" width="17" height="38" rx="3.5"/><rect x="52" y="10" width="17" height="33" rx="3.5"/><circle class="f" cx="11.5" cy="27" r="4"/><circle class="f" cx="36" cy="25" r="4"/><circle class="f" cx="60.5" cy="27" r="4"/></svg><b>参加者</b><small>全員のスマホかタブレット</small></div>
+      <div class="hp-dev screen"><svg viewBox="0 0 72 48" aria-hidden="true"><rect x="8" y="4" width="56" height="32" rx="3"/><path d="M36 36v7M24 44h24M20 27v-6M30 27V15M40 27v-9M50 27v-4"/></svg><b>スクリーン</b><small>大きな画面に映すとき</small></div>
+    </div>
+    <div class="hp-src">
+      <h4>曲の流し方は3通り</h4>
+      <ul>
+        <li><i aria-hidden="true">🎧</i><span>出題者の端末で<b>「Spotify」と連携</b>する</span></li>
+        <li><i aria-hidden="true">📁</i><span>出題者の端末の中にある<b>音楽ファイル</b>を使う</span></li>
+        <li><i aria-hidden="true">📻</i><span>どちらも使わず、<b>別の機械</b>で曲を流して早押しだけに使う</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <h3>役割ごとの手順</h3>
+  <div class="hp-roles">
+    <div class="hp-role host">
+      <h4><i aria-hidden="true">🎤</i>出題者<small>ホスト（先生）</small></h4>
+      <ol class="hp-steps">
+        <li><b>部屋を作る</b><p>タイトル画面で<kbd>ホスト（先生）</kbd>を押し、<kbd>部屋を作る</kbd>を押すと、4文字の部屋コードが出ます。参加者に伝えてください。</p></li>
+        <li><b>曲の用意をする</b><p>下の「曲の流し方」を開いて見てください。</p></li>
+        <li><b>早押しを始める</b><p><kbd>早押し開始</kbd>を押すと、早押しの受付と曲の再生が同時に始まります。</p></li>
+        <li><b>答えを聞いて判定する</b><p>誰かが押すと曲が止まり、10秒のカウントが始まります。答えを聞いて、どれかを押してください。</p>
+          <div class="hp-btns"><span class="ok">大正解<small>3点</small></span><span class="title">曲のみ正解<small>2点</small></span><span class="artist">アーティストのみ正解<small>1点</small></span><span class="ng">不正解<small>0点</small></span></div>
+          <p>押したあとの動きは、上の「判定と得点」のとおりです。カウントが0になっても、自動では移りません。</p></li>
+        <li><b>次の問題へ進む</b><p><kbd>次の問題へ</kbd>を押すと受付がリセットされます。正解したあとは次の曲が待機しているので、そのまま<kbd>早押し開始</kbd>を押せば次の問題が始まります。</p></li>
+      </ol>
+    </div>
+    <div class="hp-role player">
+      <h4><i aria-hidden="true">🙋</i>参加者<small>プレイヤー（生徒）</small></h4>
+      <ol class="hp-steps">
+        <li><b>部屋に入る</b><p>タイトル画面で<kbd>プレイヤー（生徒）</kbd>を押し、名前と部屋コードを入れて<kbd>入室する</kbd>を押します。</p><p class="hp-tip">📷 部屋のQRコードをスマホのカメラで読み取ると、部屋コードが入力された状態で入室画面が開きます。</p></li>
+        <li><b>分かったらすぐに押す</b><p>「早押し受付中」になったら、大きなボタンが押せるようになります。分かったらすぐに押してください。押した順番はサーバー時刻で決まります。</p></li>
+        <li><b>自分の番が来たら答える</b><p>正解すると全員の画面に結果と曲名が出ます。</p></li>
+      </ol>
+    </div>
+    <div class="hp-role screen">
+      <h4><i aria-hidden="true">📺</i>スクリーン表示<small>大きな画面に映すとき</small></h4>
+      <p class="hp-intro">教室のプロジェクターなどに映すときに使います。早押しの順位と答えが大きく表示される、<b>観戦専用</b>の画面です。</p>
+      <ol class="hp-steps">
+        <li><b>映す側の端末で開く</b><p>タイトル画面の<kbd>スクリーン表示</kbd>を押します。</p></li>
+        <li><b>部屋コードを入れる</b><p><kbd>スクリーンに表示する</kbd>を押してください。</p></li>
+      </ol>
+      <p class="hp-tip">📱 この画面からは操作できません。出題者は手元のスマホで操作し、曲名も手元だけで確認するのがおすすめです。</p>
+      <p class="hp-tip">🎧 スクリーン表示のパソコンから曲を流すこともできます。スクリーン表示の画面でSpotifyと連携すると、そのパソコンが再生先として選べるようになります。</p>
+    </div>
+  </div>
+
+  <h3>くわしい説明<small>タップで開きます</small></h3>
+  <details class="hp-fold">
+    <summary><i aria-hidden="true">🎧</i><span>曲の流し方（Spotify）<small>連携の手順と、使えるアカウント・プレイリストの注意</small></span></summary>
+    <div class="hp-in">
+      <p class="hp-warn">※ 現在、Spotify連携は開発者として登録されたアカウントでのみ使えます。</p>
+      <ol class="hp-steps">
+        <li><b>Spotifyと連携する</b><p>ホスト画面で<kbd>Spotifyと連携する</kbd>を押し、画面の案内に沿って許可します（Spotifyプレミアムが必要です）。</p></li>
+        <li><b>プレイリストを選ぶ</b><p><kbd>プレイリストを読み込む</kbd>を押してプレイリストを選ぶと、曲がシャッフルされて順番が決まります。</p></li>
+      </ol>
+      <p class="hp-warn">注意：他の人が作った公開プレイリストは、そのままでは中身が読めません。Spotifyアプリで全曲を自分の新しいプレイリストにコピーすると、自分のプレイリストとして読み込めます。</p>
+    </div>
+  </details>
+  <details class="hp-fold">
+    <summary><i aria-hidden="true">📁</i><span>曲の流し方（ファイル）<small>端末の中の音楽ファイルの選び方と、曲名の付き方</small></span></summary>
+    <div class="hp-in">
+      <ol class="hp-steps">
+        <li><b>ファイルを選ぶ</b><p>ホスト画面で音源を<kbd>ファイル</kbd>に切り替え、<kbd>音楽ファイルを選ぶ</kbd>から端末の中の音楽ファイルを複数選びます。</p></li>
+        <li><b>曲名とアーティスト名は自動で付く</b><p>ファイルのタグ情報から付けます。タグがない場合はファイル名から付けます（「アーティスト名 - 曲名」というファイル名だと正確に分かれます）。</p></li>
+      </ol>
+      <p class="hp-warn">注意：ページを再読み込みすると、選んだファイルは保持できません。選び直してください。</p>
+      <p class="hp-tip">🔒 ファイルがどこかへ送信されることはありません。</p>
+    </div>
+  </details>
+  <details class="hp-fold">
+    <summary><i aria-hidden="true">🛟</i><span>困ったとき<small>部屋に入れない・曲が流れない・早押しが押せない</small></span></summary>
+    <div class="hp-in">
+      <dl class="hp-qa">
+        <div><dt>部屋が作れない・入室できない</dt><dd>通信がつながっているか確認してください。学校のWi-Fiでは、フィルタリングで接続が止められることがあります。その場合はモバイル回線で試してください。</dd></div>
+        <div><dt>曲が流れない（Spotify）</dt><dd>Spotifyアプリで何か曲を再生できる状態か、出題者の端末が再生先に選ばれているかを確認してください。</dd></div>
+        <div><dt>曲が流れない（ファイル）</dt><dd>ファイルが選び直しになっていないか確認してください。再読み込みした後は選び直しが必要です。</dd></div>
+        <div><dt>早押しが押せない</dt><dd>「早押し受付中」のときだけ押せます。不正解になった問題では、その問題の間は押せません。</dd></div>
+        <div><dt>通信なしで使える？</dt><dd>早押しには通信が必要です。ファイル再生だけは通信なしでも曲が流れますが、早押しの受付と順位付けには通信が要ります。</dd></div>
+      </dl>
+    </div>
+  </details>
   <div class="helpback"><button id="btnHelpBack" class="bigbtn sub" data-back>もどる</button></div>
 </section>
 

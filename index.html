@@ -865,11 +865,17 @@ async function spotifyPause(auto){
   spShowMsg(r.ok ? (auto ? "🎧 1位の早押しで曲を止めました" : "⏸ 一時停止しました") : "⚠ " + r.reason);
 }
 async function spotifyPlay(){
-  if (!spIsConnected()) return;
+  if (!spIsConnected() || spWaking) return; // 目覚ましの最中は、その結果を待つ（重ねて送らない）
   // プレイリスト再生中は、再生に使っているデバイスを指定して続きから鳴らす
   const dev = spStarted ? (spSdkId || spDeviceId) : null;
-  const r = await spSerial(() => spotifyApi("/me/player/play" + (dev ? "?device_id=" + encodeURIComponent(dev) : ""), "PUT"));
-  spShowMsg(r.ok ? "▶ 再開しました" : "⚠ " + r.reason);
+  const send = d => spotifyApi("/me/player/play" + (d ? "?device_id=" + encodeURIComponent(d) : ""), "PUT");
+  const inTime = spQuestionCheck(), seq = spPlaySeq, wakes = spWakeCount;
+  const r = await spSerial(async () => {
+    if (spWakeCount !== wakes) return null; // 押してから順番が来るまでに目覚ましが済んだ（連打の2回目以降など）
+    const r0 = await send(dev);
+    return r0.status === 404 && spStarted && !spSdkId ? spWakeDevice(dev, send, () => inTime() && seq === spPlaySeq) : r0;
+  });
+  if (r) spShowMsg(r.ok ? "▶ 再開しました" : "⚠ " + r.reason);
 }
 function spotifyDisconnect(){
   spStopSdk(); spResetPlaylist();
@@ -896,12 +902,21 @@ let spLoadSeq = 0;                               // 読み込み中に別のプ�
 let spPlayer = null, spSdkId = null, spSdkPromise = null, spSdkSettled = false;
 let spSdkNote = "";                              // アプリ内プレイヤーを使えなかった理由（画面に出したままにする）
 let spDevices = [], spDeviceId = null;
+let spLastDevice = null;                         // 最後に再生できた（または手で選んだ）Connect デバイス { id, name }。ページを開いている間だけ覚える
+let spPickedId = null;                           // ホストが手で選んだデバイス。目覚ましで勝手に別のデバイスへ替えないため
+let spPlaySeq = 0;                               // spPlayNext の通し番号
+let spWaking = null, spWakeCount = 0;            // 目覚まし（spWakeDevice）の最中だけ入る Promise／始めた回数
+let spWakePlay = null;                           // 目覚ましの対象が「次の曲」のとき { inTime, done }
 
 /* 再生・停止の命令は送った順に処理する（1位の自動停止と正解後の次曲が入れ替わらないように）。前の命令が返らなくても5秒で先へ進む */
 const spSleep = ms => new Promise(res => setTimeout(res, ms));
 let spChain = Promise.resolve();
 function spSerial(fn){
-  const p = Promise.race([spChain, spSleep(5000)]).then(fn);
+  const giveUp = async () => { // 目覚ましの間は追い越さない（早押しの自動停止が先に届いて、その後に曲が鳴り出さないように）
+    await spSleep(5000);
+    while (spWaking) { await spWaking; await spSleep(5000); }
+  };
+  const p = Promise.race([spChain, giveUp()]).then(fn);
   spChain = p.catch(() => {});
   return p;
 }
@@ -995,7 +1010,7 @@ async function spChoosePlaylist(id, name){
 function spResetPlaylist(){
   spLoadSeq++;
   spTracks = []; spOrder = []; spPos = -1; spNowTrack = null; spStarted = false;
-  spDevices = []; spDeviceId = null; spNeedReauth = false;
+  spDevices = []; spDeviceId = spLastDevice = spPickedId = null; spNeedReauth = false;
   $("spListBox").classList.add("hidden");
 }
 /* ホスト画面に入ったとき、前回のプレイリストを自動で読み込み直す */
@@ -1098,55 +1113,123 @@ async function spRefreshDevices(){
     const d = spDevices.find(x => x.is_active) || spDevices[0];
     spDeviceId = d ? d.id : null;
   }
+  spFillDevices();
+  return true;
+}
+function spFillDevices(){
   const sel = $("spDeviceSel");
   sel.innerHTML = "";
   spDevices.forEach(d => sel.add(new Option(d.name, d.id)));
   if (spDeviceId) sel.value = spDeviceId;
   spRenderPlaylist();
-  return true;
+}
+function spRememberDevice(id){ // Connect デバイス id で再生できた
+  const known = spDevices.find(d => d.id === id);
+  spLastDevice = known || (spLastDevice && spLastDevice.id === id ? spLastDevice : { id, name: "前回の再生先" });
+  if (spPickedId !== id) spPickedId = null;
+  if (known && spDeviceId === id) return;
+  spDeviceId = id;
+  if (!known) spDevices = [spLastDevice, ...spDevices]; // 一覧に載っていないまま鳴ったときも、画面には再生先として出す
+  spFillDevices();
+}
+/* いまの再生命令がどの問題のためかを覚え、その問題がもう終わっていたら false を返す関数を作る（判定後に押したものは次の問題のため） */
+function spQuestionCheck(){
+  const room = roomCode, m = S.meta || {}, q = (m.qnum || 1) + (m.state === "judged" ? 1 : 0);
+  return () => {
+    const n = S.meta || {}, now = n.qnum || 1;
+    return role === "host" && roomCode === room && now <= q && !(now === q && n.state === "judged");
+  };
+}
+
+/* 目覚まし：Connect の再生先が消えた（404）・見つからないときに、諦める前の追加の試行をする。再生開始と再開の両方から使う。
+   iPhone は、背面の Spotify アプリが一時停止中に眠ると一覧から消えるため。send(id) は再生命令、gone はいま 404 だった再生先（なければ空）。
+     1. 探し直して、別のデバイスがあればそこで鳴らす（従来どおり）
+     2. 最後の再生先へ、一覧になくても直接送る
+     3. 1.5秒おきに最大3回探し直し、見つかれば鳴らす。手で選んだデバイスがあれば、それが戻るのだけを待つ
+   戻り値は spotifyApi と同じ形。理由を表示ずみか、待っている間に不要になったときは null */
+const SP_WAKE_TRIES = 3, SP_WAKE_WAIT = 1500, SP_WAKE_MSG = "再生先を探しています…";
+function spWakeDevice(gone, send, inTime){
+  const wanted = () => inTime() && audioSource === "spotify" && spIsConnected();
+  const run = async () => {
+    let r = { ok: false, status: 404, reason: SP_NO_DEVICE };
+    const tryOn = async id => {
+      r = await send(id);
+      if (r.ok) spRememberDevice(id);
+      return r.status !== 404; // 404 以外は、成功でも失敗でもここで終わり
+    };
+    if (gone) {
+      spDeviceId = null;
+      if (!(await spRefreshDevices())) return null;
+      if (spDeviceId && spDeviceId !== gone && await tryOn(spDeviceId)) return r;
+    }
+    spShowMsg(SP_WAKE_MSG);
+    if (!wanted()) return null;
+    if (spLastDevice && await tryOn(spLastDevice.id)) return r;
+    for (let i = 0; i < SP_WAKE_TRIES; i++) {
+      await spSleep(SP_WAKE_WAIT);
+      if (!wanted()) return null;
+      if (!(await spRefreshDevices())) return null;
+      if (!wanted()) return null;
+      const want = spPickedId || (spLastDevice && spLastDevice.id); // 待っている間に手で選び直したら、それに従う
+      if (spDevices.some(d => d.id === want)) spDeviceId = want;
+      else if (spPickedId) spDeviceId = null;
+      spFillDevices();
+      if (spDeviceId && await tryOn(spDeviceId)) return r;
+    }
+    if (!spDeviceId) r.reason = SP_NO_DEVICE;
+    return r;
+  };
+  spWakeCount++;
+  const p = run().finally(() => {
+    if (spWaking === mine) spWaking = null;
+    if ($("spMsg").textContent === SP_WAKE_MSG) spShowMsg("");
+  });
+  const mine = spWaking = Promise.race([p.catch(() => {}), spSleep(15000)]).then(() => { if (spWaking === mine) spWaking = null; }); // 通信が返らないときの上限
+  return p;
 }
 /* 再生先のデバイスIDを返す。見つからなければ案内を出して null を返す */
 async function spResolveDevice(){
   await spEnsureSdk();
   if (spSdkId) return spSdkId;
   if (!spDeviceId && !(await spRefreshDevices())) return null;
-  if (!spDeviceId) spShowMsg("⚠ " + SP_NO_DEVICE);
-  return spDeviceId;
+  return spDeviceId || ""; // 空：一覧に再生先がない（呼び出し側で目覚ましを試す）
 }
 /* キューを1つ進めて再生する。失敗したら進めない（次に押したとき同じ曲から試す）。restart ならシャッフルし直す */
 function spPlayNext(restart){
+  if (spWaking && spWakePlay && spWakePlay.inTime()) { spNextPending = false; return spWakePlay.done; } // 目覚まし中の連打で、後から何曲も進まないように
+  const inTime = spQuestionCheck(), seq = ++spPlaySeq;
   spAnswerTrack = null;
   spNextPending = false; // 通信を待つ前に待機を解く（連打や、手動再生の直後の「早押し開始」で二重に進まないように）
   if (S.meta && S.meta.state === "judged") spManualAdvanced = true; // 判定後に手動で流した曲は次の問題の曲。hostNext で待機に戻さない
-  return spSerial(async () => {
+  const done = spSerial(async () => {
     if (!spTracks.length || !spIsConnected()) return false;
     const dev = await spResolveDevice();
-    if (!dev) return false;
+    if (dev === null) return false;
     if (restart || spPos + 1 >= spOrder.length) {
       spOrder = spMakeOrder(spTracks, spNowTrack && spNowTrack.uri); spPos = -1;
     }
     const order = spOrder, track = order[spPos + 1];
     const play = d => spotifyApi("/me/player/play?device_id=" + encodeURIComponent(d), "PUT", { uris: [track.uri], position_ms: 0 });
-    let r = await play(dev);
+    let r = dev ? await play(dev) : { ok: false, status: 404 };
     if (r.status === 404) {
-      if (dev === spSdkId) { await spSleep(1000); r = await play(dev); } // 準備直後は Spotify 側の登録が間に合わないことがある
-      else { // デバイスが消えた → 探し直し、別のデバイスがあればそこで鳴らす
-        spDeviceId = null;
-        if (!(await spRefreshDevices())) return false;
-        if (spDeviceId && spDeviceId !== dev) r = await play(spDeviceId);
-        else if (!spDeviceId) r.reason = SP_NO_DEVICE;
+      if (dev && dev === spSdkId) { await spSleep(1000); r = await play(dev); } // 準備直後は Spotify 側の登録が間に合わないことがある
+      else {
+        spWakePlay = { inTime, done };
+        r = await spWakeDevice(dev, play, inTime).finally(() => { spWakePlay = null; });
+        if (!r) return false;
       }
-    }
+    } else if (r.ok && dev !== spSdkId) spRememberDevice(dev);
     if (!r.ok) { spShowMsg("⚠ " + r.reason); return false; }
     spNowTrack = track;
-    if (audioSource === "spotify") spAnswerTrack = track; // 待っている間に音源を切り替えていたら、答えにしない
+    if (audioSource === "spotify" && inTime()) spAnswerTrack = track; // 待っている間に音源を切り替えたり次の問題へ進んだりしていたら、答えにしない
     if (spOrder === order) { spPos++; spStarted = true; } // 待っている間に別のプレイリストへ替わっていたら進めない
     spRenderPlaylist(); spShowMsg("");
     return true;
   }).catch(() => false).then(ok => {
-    if (!ok && audioSource === "spotify") spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
+    if (!ok && audioSource === "spotify" && seq === spPlaySeq) spNextPending = true; // 流せなかった曲は待機に戻し、次の「早押し開始」でもう一度試す
     return ok;
   });
+  return done;
 }
 /* ================= ファイル再生（端末内の音楽ファイル） =================
    選んだファイルは端末の中で再生するだけで、どこにも送らない。ブラウザの制約で、再読み込みすると選び直しになる。
@@ -1790,7 +1873,11 @@ $("spListSel").addEventListener("change", e => {
 $("btnSpDevices").addEventListener("click", async () => {
   if (await spRefreshDevices()) spShowMsg(spDevices.length ? "" : "⚠ " + SP_NO_DEVICE);
 });
-$("spDeviceSel").addEventListener("change", e => { spDeviceId = e.target.value; spRenderPlaylist(); });
+$("spDeviceSel").addEventListener("change", e => {
+  spDeviceId = spPickedId = e.target.value;
+  spLastDevice = spDevices.find(d => d.id === spDeviceId) || null;
+  spRenderPlaylist();
+});
 $("btnSpStart").addEventListener("click", () => { spActivate(); spPlayNext(true); });
 $("spNow").addEventListener("click", () => { spShowName = !spShowName; spRenderPlaylist(); });
 $("btnSpNext").addEventListener("click", () => { spActivate(); spPlayNext(false); });

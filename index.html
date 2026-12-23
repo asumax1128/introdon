@@ -668,7 +668,7 @@
   <div class="hp-judge">
     <div class="hp-jg end">
       <div class="hp-badges"><p class="ok"><b>3<small>点</small></b>大正解</p><p class="title"><b>2<small>点</small></b>曲のみ正解</p></div>
-      <ol class="hp-chain"><li>その問題は終わり</li><li>曲の続きが流れる</li></ol>
+      <ol class="hp-chain"><li>その問題は終わり</li><li>曲がサビから流れる</li></ol>
     </div>
     <div class="hp-jg go">
       <div class="hp-badges"><p class="artist"><b>1<small>点</small></b>アーティストのみ正解</p><p class="ng"><b>0<small>点</small></b>不正解</p></div>
@@ -903,7 +903,7 @@
   </div>
   <div id="fileBox" class="spotifybox hidden">
     <h3>🎵 この端末の音楽ファイルを流す</h3>
-    <p class="small">ファイルはこの端末の中だけで再生し、どこにも送りません。ページを再読み込みすると、選び直しが必要です。</p>
+    <p class="small">ファイルはこの端末の中だけで再生し、どこにも送りません（サビの位置を調べるため、曲名・アーティスト名・長さだけを歌詞サイトLRCLIBに送ります）。ページを再読み込みすると、選び直しが必要です。</p>
     <input id="fileInput" class="vh" type="file" multiple accept="audio/*,.mp3,.m4a,.aac,.wav,.flac,.ogg">
     <label for="fileInput" class="bigbtn sub pick">📂 音楽ファイルを選ぶ</label>
     <p id="fileInfo" class="small"></p>
@@ -1507,6 +1507,27 @@ async function spotifyPlay(still){ // still：自動再開のとき、まだ流�
   if (r && !r.dropped) spShowMsg(r.ok ? "▶ 再開しました" : "⚠ " + r.reason);
   return !!r && r.ok;
 }
+/* 自動再開の後に、サビの位置（秒）へ移す。wanted：まだ移してよいか。失敗しても曲はそのまま流れるので、お知らせは出さない。
+   アプリ内プレイヤーは、鳴り始めたのを確かめてから移す。それ以外は API で移し、だめなら1秒後に1回だけやり直す（ほかの命令を待たせない） */
+async function spotifySeek(at, wanted){
+  const ms = Math.round(at * 1000), p = spSdkId && spPlayer;
+  if (p) try {
+    for (let i = 0; i < 8; i++) {
+      const s = await Promise.race([p.getCurrentState(), spSleep(1000)]);
+      if (!wanted() || p !== spPlayer) return;
+      if (s && !s.paused) { await p.seek(ms); return; }
+      await spSleep(250);
+    }
+  } catch (e) {}
+  for (let i = 0; i < 2 && wanted(); i++) {
+    const r = await spSerial(() => {
+      const dev = spSdkId || spDeviceId;
+      return wanted() ? spotifyApi("/me/player/seek?position_ms=" + ms + (dev ? "&device_id=" + encodeURIComponent(dev) : ""), "PUT") : null;
+    });
+    if (!r || r.ok || r.status === 401 || r.status === 429) return;
+    await spSleep(1000);
+  }
+}
 function spotifyDisconnect(){
   spStopSdk(); spResetPlaylist();
   localStorage.removeItem(SP_LS_PLAYLIST); localStorage.removeItem(SP_LS_PLAYLIST_NAME);
@@ -1622,7 +1643,7 @@ async function spFetchTracks(id){
     if (!/^spotify:track:/.test(t.uri || "") || (t.type && t.type !== "track")) return; // エピソード等を除く
     if (seen.has(t.uri)) return; // 同じ曲が2回入っていても1回だけ流す
     seen.add(t.uri);
-    tracks.push({ uri: t.uri, name: t.name || "", artist: (t.artists || []).map(a => a.name).join(", ") });
+    tracks.push({ uri: t.uri, name: t.name || "", artist: (t.artists || []).map(a => a.name).join(", "), sec: t.duration_ms / 1000 });
   });
   return { ok: true, tracks };
 }
@@ -1924,7 +1945,7 @@ function spPlayNext(restart, stopFirst){ // stopFirst：前の曲がまだ鳴っ
     if (!r || r.dropped) return false;
     if (!r.ok) { spShowMsg("⚠ " + r.reason); return false; }
     spNowTrack = track;
-    if (audioSource === "spotify" && inTime()) spAnswerTrack = track; // 待っている間に音源を切り替えたり次の問題へ進んだりしていたら、答えにしない
+    if (audioSource === "spotify" && inTime()) { spAnswerTrack = track; chorusFetch(track); } // 待っている間に音源を切り替えたり次の問題へ進んだりしていたら、答えにしない
     if (spOrder === order) { spPos++; spStarted = true; } // 待っている間に別のプレイリストへ替わっていたら進めない
     spRenderPlaylist(); spShowMsg("");
     return true;
@@ -1939,7 +1960,7 @@ function spPlayNext(restart, stopFirst){ // stopFirst：前の曲がまだ鳴っ
   return done;
 }
 /* ================= ファイル再生（端末内の音楽ファイル） =================
-   選んだファイルは端末の中で再生するだけで、どこにも送らない。ブラウザの制約で、再読み込みすると選び直しになる。
+   選んだファイルは端末の中で再生するだけで、どこにも送らない（サビの位置を調べるために送るのは、曲名・アーティスト名・長さだけ）。ブラウザの制約で、再読み込みすると選び直しになる。
    曲順の規則は Spotify と同じ（spMakeOrder）。再生は audio 要素1つを使い回す（iOS で再生の許可を保つため）。 */
 let flTracks = [], flOrder = [], flPos = -1;     // 曲の全体（{ uri, name, artist, file, fails }）／シャッフルした順番／再生中の位置
 let flNowTrack = null, flLastUri = null;         // 再生中の曲／直前に流れた曲（再シャッフルで連続させないため）
@@ -2081,6 +2102,8 @@ function flPlayNext(restart){
     track.fails = 0;
     flNowTrack = track; flLastUri = track.uri;
     if (audioSource === "file") spAnswerTrack = track;
+    const measured = () => { if (seq === flPlaySeq && a.duration) { track.sec = a.duration; chorusFetch(track); } };
+    if (a.readyState) measured(); else a.addEventListener("loadedmetadata", measured, { once: true }); // 鳴り始める前に止まったとき
     if (flOrder === order) { flPos++; flStarted = true; }
     flRender(); flShowMsg("");
     return true;
@@ -2103,8 +2126,9 @@ function flPause(auto){
   flShowMsg(auto ? "🎧 1位の早押しで曲を止めました" : "⏸ 一時停止しました");
   return true;
 }
-function flResume(){
+function flResume(still, at){ // at：流す位置（秒）。省くか null なら、止めた位置から
   if (!flNowTrack) return Promise.resolve(false);
+  if (Number.isFinite(at)) try { $("fileAudio").currentTime = at; } catch (e) {} // 移せなくても、止めた位置から流す
   return Promise.resolve($("fileAudio").play()).then(() => { flShowMsg("▶ 再開しました"); return true; }, e => {
     if (!e || e.name !== "AbortError") flShowMsg("⚠ 曲を再生できませんでした。「⏭ 次の曲へ」を押してください。");
     return false;
@@ -2126,13 +2150,91 @@ function flRenderNames(){ // 曲名は答えなので、一覧を開いている
     ? flTracks.map(t => "<li>" + esc(t.name) + (t.artist ? "<small>" + esc(t.artist) + "</small>" : "") + "</li>").join("") : "";
 }
 
+/* ================= サビの位置 =================
+   正解の後の再開で飛ぶ先を決める。時刻つき歌詞（LRCLIB）から推定し、だめなら長さから目安を出す（chorusAt）。
+   曲が流れ始めたら裏で調べておく（chorusFetch）。歌詞は計算に使うだけで、画面にも保存先にも残さない。LRCLIB へ送るのは曲名・アーティスト名・長さだけ。
+   曲の情報は { uri, name, artist, sec }。sec（長さ・秒）が分からない曲は、調べず、飛ばさない。 */
+const LRC_API = "https://lrclib.net/api", LS_CHORUS = "introdon_chorus", CHORUS_KEEP = 2000, LRC_TIMEOUT = 15000;
+const chorusBusy = new Set();                    // いま調べている曲
+const hasSec = track => !!track && Number.isFinite(track.sec) && track.sec > 0;
+const chorusKey = track => track.file ? [track.name, track.artist, Math.round(track.sec)].join("|") : track.uri;
+function chorusLoad(){ try { const o = JSON.parse(localStorage.getItem(LS_CHORUS)); return o && typeof o === "object" ? o : {}; } catch (e) { return {}; } }
+function chorusSave(key, sec){ // sec：サビの始まり。推定できなかった曲は -1（次からは調べない）
+  const all = chorusLoad();
+  delete all[key]; all[key] = sec;
+  Object.keys(all).slice(0, -CHORUS_KEEP).forEach(k => { delete all[k]; }); // 古いものから捨てる
+  try { localStorage.setItem(LS_CHORUS, JSON.stringify(all)); } catch (e) {}
+}
+/* LRC形式の歌詞を { at: 秒, key: 比べるための文字 } の並びにする。空行と、記号だけの行（間奏の ♪ など）は除く */
+function lrcLines(lrc){
+  const out = [];
+  String(lrc || "").split(/\r?\n/).forEach(row => {
+    const head = row.match(/^\s*((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)$/);
+    if (!head) return;
+    const key = head[2].replace(/<\d+:\d+(?:[.:]\d+)?>/g, "").normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]/gu, "");
+    if (key) for (const m of head[1].matchAll(/\[(\d+):(\d+)(?:[.:](\d+))?\]/g)) out.push({ at: m[1] * 60 + +m[2] + (m[3] ? +("0." + m[3]) : 0), key });
+  });
+  return out.sort((a, b) => a.at - b.at);
+}
+/* サビの始まり（秒）。2回以上出てくる行が2行以上続く、最初のまとまりの先頭。なければ、最も多く出てくる行の最初の位置。くり返しがなければ null */
+function lrcChorus(lrc){
+  const lines = lrcLines(lrc), count = new Map();
+  lines.forEach(l => count.set(l.key, (count.get(l.key) || 0) + 1));
+  const again = l => !!l && count.get(l.key) > 1;
+  let hit = lines.find((l, i) => again(l) && again(lines[i + 1]));
+  if (!hit) hit = lines.filter(again).reduce((a, b) => a && count.get(a.key) >= count.get(b.key) ? a : b, null);
+  return hit ? hit.at : null;
+}
+async function lrcGet(path, params){ // 見つからなければ null。通信の失敗は例外にする（覚えず、次に流れたときにもう一度調べる）
+  const stop = new AbortController(), timer = setTimeout(() => stop.abort(), LRC_TIMEOUT);
+  try {
+    const res = await fetch(LRC_API + path + "?" + new URLSearchParams(params), { signal: stop.signal, credentials: "omit", referrerPolicy: "no-referrer" });
+    if (res.status === 404 || res.status === 400) return null;
+    if (!res.ok) throw new Error("LRCLIB " + res.status);
+    return await res.json();
+  } finally { clearTimeout(timer); }
+}
+/* 時刻つき歌詞を探す。ぴったりの1件 → 曲名とアーティスト名で検索 → 曲名だけで検索（付け足しのある曲名は、省いた形でも）。
+   検索の結果は、長さが±5秒以内のものだけを使う（同じ名前の別の曲や、長さの違う版をつかまないため） */
+async function lrcFind({ name, artist, sec }){
+  if (artist) {
+    const one = await lrcGet("/get", { track_name: name, artist_name: artist, duration: Math.round(sec) });
+    if (one && one.syncedLyrics) return one.syncedLyrics;
+    if (one && one.instrumental) return "";
+  }
+  const names = [...new Set([name, shortTitle(name)])], asks = names.map(n => ({ track_name: n }));
+  if (artist) asks.unshift(...names.map(n => ({ track_name: n, artist_name: artist })));
+  for (const ask of asks) {
+    const gap = x => Math.abs(x.duration - sec), found = await lrcGet("/search", ask);
+    const best = (Array.isArray(found) ? found : []).filter(x => x && x.syncedLyrics && gap(x) <= 5).sort((a, b) => gap(a) - gap(b))[0];
+    if (best) return best.syncedLyrics;
+  }
+  return "";
+}
+function chorusFetch(track){ // 曲が流れ始めたときに呼ぶ。待たない・失敗しても何も起きない
+  if (!hasSec(track) || !track.name) return;
+  const key = chorusKey(track);
+  if (chorusBusy.has(key) || key in chorusLoad()) return;
+  chorusBusy.add(key);
+  lrcFind(track).then(lrc => {
+    const at = lrcChorus(lrc);
+    chorusSave(key, at === null || at > track.sec / 2 ? -1 : at); // 半分より後ろは、推定の誤りとみなす
+  }).catch(() => {}).finally(() => chorusBusy.delete(key));
+}
+/* 飛ぶ先（秒）。歌詞から推定できていればその位置、なければ目安（長さの1/3、上限75秒）。長さが分からなければ null（止めた位置から） */
+function chorusAt(track){
+  if (!hasSec(track)) return null;
+  const at = chorusLoad()[chorusKey(track)];
+  return typeof at === "number" && at >= 0 ? at : Math.min(track.sec / 3, 75);
+}
+
 /* ================= 音源の切り替え =================
    待機（spNextPending）・答え（spAnswerTrack）・判定後の手動送り（spManualAdvanced）は音源によらず共通。
    早押しの進行（hostStart / hostNext / 自動停止 / 部屋を閉じる）は、下の共通の窓口 audio() だけを呼ぶ。
      ready … 流せる曲があるか　　prime … ボタンを押した処理の中で必要な準備　　playNext … 次の曲を流す
      started … この音源で再生を始めたか　　canPause / pause … 1位の早押しでの自動停止（止まったかを返す）　　stop … 部屋を閉じるとき
      playing … 鳴っているか（流し始める途中も含む）
-     canResume / resume … 判定の後の自動再開（流せたかを返す）。canResume は「止めたのがこの問題の曲か」（再生に失敗した問題で、前の曲を流さないため） */
+     canResume / resume … 判定の後の自動再開（流せたかを返す。位置 at を渡すと、そこへ移して流す）。canResume は「止めたのがこの問題の曲か」（再生に失敗した問題で、前の曲を流さないため） */
 /* 再生中の曲の表示。上部（hostNow）は選んでいる音源の曲、音源欄の中（spNow / fileNow）はそれぞれの曲を、同じ文面と状態で出す。
    曲名は答えなので、既定では隠し、タップで切り替える */
 const nameSecret = () => isType() && !(S.meta.state === "judged" && !spManualAdvanced); // 入力式・ソロ：問題が終わるまで、出題する端末でも曲名を出さない
@@ -2155,7 +2257,7 @@ const LS_SOURCE = "introdon_source";
 const AUDIO = {
   spotify: { ready: () => spTracks.length > 0 && spIsConnected(), prime: spActivate, playNext: spPlayNext, started: () => spStarted,
              canPause: spIsConnected, pause: spotifyPause,
-             canResume: () => !spStarted || !!spAnswerTrack, resume: spotifyPlay, playing: () => spPlaying || spPlayPending > 0,
+             canResume: () => !spStarted || !!spAnswerTrack, resume: (still, at, wanted) => spotifyPlay(still).then(ok => { if (ok && at !== null) spotifySeek(at, wanted).catch(() => {}); return ok; }), playing: () => spPlaying || spPlayPending > 0,
              stop: () => { spotifyPause(false); spStarted = false; spRenderPlaylist(); } },
   file:    { ready: () => flTracks.length > 0, prime: () => {}, playNext: flPlayNext, started: () => !!flNowTrack,
              canPause: () => !$("fileAudio").paused, pause: flPause,
@@ -2172,8 +2274,8 @@ function renderSource(){
   $("fileBox").classList.toggle("hidden", !file);
   renderNow();
 }
-/* 判定の後の自動再開。この問題で自動停止した曲だけを、止めた位置から流す（hostJudge から呼ぶ）。
-     正解 … 1回流す　　不正解 … ほかに待っている人がいなければ流し、次の早押しでまた止める（同じ問題の中でくり返す） */
+/* 判定の後の自動再開。この問題で自動停止した曲だけを流す（hostJudge から呼ぶ）。
+     正解 … サビ（chorusAt）から1回流す　　不正解 … ほかに待っている人がいなければ、止めた位置から流し、次の早押しでまた止める（同じ問題の中でくり返す） */
 let autoStop = null;                             // いま効いている自動停止の結果（true か、止まったかを返す Promise）。なければ null
 let resumingStop = null;                         // 再開を頼んだが、まだ流せていない自動停止。流せる前に次の人が押したら autoStop に戻す
 let autoResumeSeq = 0;                           // 増やすと、まだ流していない自動再開を取り消す
@@ -2188,14 +2290,14 @@ function autoPause(again){ // again：同じ問題での2回目以降。鳴っ�
   // 2回目の停止が（もう止まっていて）失敗しても、流せないままの前の停止を有効とする（1位が抜けて押し直しになったときなど）
   autoStop = before === true || now === true ? true : before && now ? Promise.all([before, now]).then(oks => oks.some(Boolean)) : before || now || null;
 }
-function resumeAfterJudge(still, delayMs){ // still：まだ流してよいか。delayMs：正解ファンファーレが鳴り終わるまで再開を遅らせる
-  const stopped = autoStop, seq = ++autoResumeSeq;
+function resumeAfterJudge(still, delayMs, chorus){ // still：まだ流してよいか。delayMs：正解ファンファーレが鳴り終わるまで再開を遅らせる。chorus：サビへ飛ぶ（正解のとき）
+  const stopped = autoStop, seq = ++autoResumeSeq, track = spAnswerTrack;
   autoStop = null;
   if (!stopped) return;
   resumingStop = stopped;
   const go = () => {
     if (!audio().canResume()) return;
-    audio().resume(still).then(ok => { if (ok && resumingStop === stopped) resumingStop = null; }).catch(() => {});
+    audio().resume(still, chorus ? chorusAt(track) : null, () => seq === autoResumeSeq && role === "host" && still()).then(ok => { if (ok && resumingStop === stopped) resumingStop = null; }).catch(() => {});
   };
   audio().prime();
   const later = fn => { // 遅らせる間も、問題が進んでいたら流さない
@@ -2876,7 +2978,7 @@ function soloWin(){
   const my = S.meta;
   solo.pt += POINTS.title; solo.ok++;
   soloDone(true, ""); sndCorrect(2, 1);
-  try { resumeAfterJudge(() => soloOn && S.meta === my && my.state === "judged", 1900); } catch (e) {}
+  try { resumeAfterJudge(() => soloOn && S.meta === my && my.state === "judged", 1900, true); } catch (e) {}
 }
 function soloFail(ng){ soloDone(false, ng); clearAutoStop(); sndWrong(); }
 function soloNext(){ if (S.meta.state !== "judged") return; if (soloLeft() > 0) soloAsk(S.meta.qnum + 1); else soloEnd(); }
@@ -3101,7 +3203,7 @@ async function hostJudge(pid, kind, track = spAnswerTrack){ // track：答えの
     if (done) {
       const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name, winPoints: POINTS[kind], turn: null, ...gain, ...(isType() ? { quiz: null, pick: null } : {}),
         ...(track ? { answerTitle: track.name, answerArtist: track.artist } : {}) });
-      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open", kind === "ok" ? 2400 : 1900); } catch (e) {} // ファンファーレ（大正解は約2.3秒・曲のみは約1.8秒）が終わってから流す。流せなくても判定はそのまま進める
+      try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open", kind === "ok" ? 2400 : 1900, true); } catch (e) {} // ファンファーレ（大正解は約2.3秒・曲のみは約1.8秒）が終わってから流す。流せなくても判定はそのまま進める
       await writing;
       spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
     }
@@ -3111,7 +3213,7 @@ async function hostJudge(pid, kind, track = spAnswerTrack){ // track：答えの
       Object.keys(gain).forEach(k => { up["meta/" + k] = gain[k]; });
       const writing = roomRef().update(up);
       const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(x => x.pid !== pid && !isOut(x.pid));
-      if (nobody()) try { resumeAfterJudge(nobody, 650); } catch (e) {} // アーティストのみ正解のピンポン（約0.55秒）が終わってから流す
+      if (nobody()) try { resumeAfterJudge(nobody, 650, kind === "artist"); } catch (e) {} // アーティストのみ正解のピンポン（約0.55秒）が終わってから流す
       await writing;
     }
   } catch (e) { if (done) judgedQnum = null; } // 書き込めなかったときは、もう一度押せるように戻す

@@ -378,11 +378,16 @@
   .thead { display: flex; align-items: center; gap: .5em; min-width: 0; } .tnum { flex: none; font-size: .75em; color: var(--onlight); } .scores.tlist .srank { color: var(--ivory); }
   .tmem { font-size: .8em; font-weight: 700; line-height: 1.5; color: var(--onlight); } .tmem span { display: inline-block; margin-right: .9em; } .tmem b { color: var(--gold); }
   #hostTeams { grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); margin-bottom: 12px; }
-  .teamctl { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .teamctl .bigbtn { margin: 0; min-height: 56px; font-size: 17px; } .teamctl .hidden + .bigbtn, #teamBox:not(.on) #btnTeams { grid-column: 1 / -1; }
-  #teamBox { margin-bottom: 14px; } #teamBox:not(.on) #btnTeamsOff, #teamBox:not(.on) #teamNames { display: none; }
+  .teamctl { display: flex; flex-wrap: wrap; gap: 10px; } .teamctl .bigbtn { flex: 1 1 calc(50% - 10px); width: auto; margin: 0; min-height: 56px; font-size: 17px; }
+  #teamBox { margin-bottom: 14px; } #teamMode { margin: 0 0 10px; font-size: 15px; font-weight: 700; } #teamMode b { color: var(--gold); } #teamBox:not(.on) #btnTeamsOff, #teamBox:not(.on) #teamNames, #teamBox:not(.on) #teamMode { display: none; }
   #teamNames { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px; margin-top: 12px; } #teamNames label { display: flex; align-items: center; margin: 0; font-size: 20px; color: var(--onlight); } #teamNames input { flex: 1; min-width: 0; padding: 8px 10px; font-size: 17px; border-left: 6px solid var(--tc); } #teamNames span { flex: none; min-width: 3em; font-size: 14px; text-align: right; }
   .plist .pteam { display: block; font-size: 12px; font-weight: 700; color: var(--onlight); }
   #plTeam { align-self: center; max-width: 100%; margin: 8px 0 0; padding: 6px 16px; border-radius: 12px; border: 2px solid var(--tc, var(--line)); background: var(--tb, var(--panel)); font-size: 15px; font-weight: 700; line-height: 1.4; text-align: center; } #plTeam strong { display: block; font-size: 20px; font-weight: 900; } #plTeam b { font-family: var(--num); font-size: 20px; color: var(--gold); }
+  .tx { --tc: #8f879e; --tb: #241f2e; } .plist .pteam.free { color: var(--gold); }
+  /* 参加者がチームを選ぶボタン */
+  #plPick { margin: 8px 0 0; border-radius: 12px; background: var(--panel); } #plPick summary { min-height: 40px; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; color: var(--onlight); cursor: pointer; }
+  #plPickList { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; padding: 0 8px 8px; } #plPickList button { display: flex; align-items: center; min-width: 0; min-height: 48px; padding: 4px 8px; border: 2px solid var(--tc); border-radius: 10px; background: var(--tb); color: var(--ivory); font: inherit; font-size: 15px; font-weight: 800; text-align: left; cursor: pointer; }
+  #plPickList .sname { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; } #plPickList .tnum { margin-left: .4em; } #plPickList button.on { box-shadow: 0 0 0 2px var(--gold); } #scr-player.final #plPick { display: none; }
   body.teams #scr-player.inteam .buzz.ready { border-color: var(--tc); } #scr-player.final #plTeam { display: none; }
   #plTeams { padding: 0 10px 12px; }
 
@@ -497,8 +502,8 @@
   body[data-reveal] #scFinal .fn.n2 { font-size: calc(var(--u) * 7); } body[data-reveal] #scFinal .fn.n3 { font-size: calc(var(--u) * 5); } body[data-reveal] #scFinal .fn.n4 { font-size: calc(var(--u) * 3.6); }
   body[data-reveal] #scFinal.none .fl { font-size: calc(var(--u) * 9); }
   body[data-reveal] #scFinal.roll .fl { font-size: calc(var(--u) * 13); } body[data-reveal] #scFinal .fd { font-size: calc(var(--u) * 9); }
-  /* チーム戦：TOP10 の場所を広げ、6チームの順位を出す */
-  body.teams[data-scr="scr-screen"] #scTop { grid-template-rows: repeat(6, minmax(0, 1fr)); font-size: calc(var(--u) * 2.6); }
+  /* チーム戦：TOP10 の場所を広げ、チームの順位を出す（--tn = チーム数、--th = 2列に並べたときの段数） */
+  body.teams[data-scr="scr-screen"] #scTop { grid-template-rows: repeat(var(--tn, 6), minmax(0, 1fr)); font-size: calc(var(--u) * (4.1 - .25 * var(--tn, 6))); }
   body.teams #scTop li { display: flex; flex-direction: column; justify-content: center; align-items: stretch; min-height: 0; overflow: hidden; padding: 0 .6em; }
   #scTop .thead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 0 .5em; line-height: 1.2; } #scTop .thead .srank { grid-row: 1 / 3; font-size: 1.3em; min-width: 1.1em; } #scTop .thead .sname { grid-column: 2 / 4; font-size: 1.1em; } body.teams #scTop .spt { font-size: 1.25em; line-height: 1.1; }
   @media (min-aspect-ratio: 1001/1000) {
@@ -529,10 +534,10 @@
     #scTop li { gap: .3em; } #scTop .srank { min-width: 1.2em; }
     #btnScreenLeave { grid-area: leave; min-height: 36px; padding: 2px 18px; } #scSp { grid-area: sp; max-width: none; justify-self: center; justify-content: center; text-align: center; font-size: 11px; }
   }
-  @media (min-aspect-ratio: 1001/1000) { body.teams[data-stage="correct"] #scTop { grid-template-rows: repeat(3, minmax(0, 1fr)); font-size: calc(var(--u) * 2.1); }
+  @media (min-aspect-ratio: 1001/1000) { body.teams[data-stage="correct"] #scTop { grid-template-rows: repeat(var(--th, 3), minmax(0, 1fr)); font-size: calc(var(--u) * 2.1); }
     body.teams[data-stage="correct"] #scTop .thead, body.teams[data-stage="result"] #scTop .thead { display: flex; gap: .4em; } body.teams[data-stage="correct"] #scTop .tnum { display: none; } body.teams[data-stage="correct"] #scTop .spt { font-size: 1.1em; }
   }
-  @media (max-aspect-ratio: 1/1) { body.teams[data-scr="scr-screen"] #scTop { grid-template-rows: repeat(3, auto); font-size: calc(var(--u) * 2.2); } body.teams #scTop li { padding: .3em .6em; } }
+  @media (max-aspect-ratio: 1/1) { body.teams[data-scr="scr-screen"] #scTop { grid-template-rows: repeat(var(--th, 3), auto); font-size: calc(var(--u) * 2.2); } body.teams #scTop li { padding: .3em .6em; } }
   /* 縦長のタブレット：上は「問題と状態｜部屋コード」、下は「連携｜退出」を1段にまとめ、順位の場所を広げる */
   @media (max-aspect-ratio: 1/1) and (min-width: 600px) {
     #scr-screen { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-areas: "top room" "main main" "score score" "sp leave"; }
@@ -544,23 +549,25 @@
     body:not([data-stage="open"]):not([data-stage="waiting"]) .sc-label { display: none; } body:not([data-stage="open"]):not([data-stage="waiting"]) #scQr { grid-column: 2; }
     #scSp { justify-self: start; justify-content: flex-start; text-align: left; }
   }
-  /* チーム戦の「全員の順位」：6チームとメンバーを画面いっぱいに並べる */
+  /* チーム戦の「全員の順位」：全チームとメンバーを画面いっぱいに並べる。未所属の人がいれば下の段に出す（.withfree） */
   body.teams[data-stage="result"]:not([data-reveal]) .sc-main { display: none; }
   body.teams[data-stage="result"]:not([data-reveal]) #scr-screen { grid-template-areas: "top room room" "score score score" "foot foot foot"; }
-  body.teams[data-stage="result"]:not([data-reveal]) #scTop { flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(3, minmax(0, 1fr)); grid-auto-flow: column; font-size: calc(var(--u) * 2.9); }
+  body.teams[data-stage="result"]:not([data-reveal]) #scTop { flex: 1; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: repeat(var(--th, 3), minmax(0, 1fr)); grid-auto-flow: column; font-size: calc(var(--u) * 2.9); }
+  body.teams[data-stage="result"]:not([data-reveal]) #scTop.withfree { grid-template-rows: repeat(var(--th, 3), minmax(0, 1fr)) minmax(0, var(--fr, 1fr)); font-size: calc(var(--u) * 2.5); } body.teams[data-stage="result"]:not([data-reveal]) #scTop li.tx { grid-row: calc(var(--th, 3) + 1); grid-column: 1 / -1; flex-direction: row; gap: .8em; } #scTop li.tx .thead { grid-template-columns: auto auto auto; align-self: flex-start; }
   body.teams[data-stage="result"]:not([data-reveal]) #scTop li { justify-content: flex-start; padding: .35em .6em; } #scTop .thead { flex: none; } #scTop .tmem { flex: 1; min-height: 0; overflow: hidden; font-size: calc(var(--u) * 2); line-height: 1.35; }
   @media (max-aspect-ratio: 1/1) {
     body.teams[data-stage="result"]:not([data-reveal]) #scr-screen { grid-template-rows: auto auto minmax(0, 1fr) auto auto; grid-template-areas: "room" "top" "score" "leave" "sp"; }
   }
   @media (max-aspect-ratio: 1/1) and (min-width: 600px) { body.teams[data-stage="result"]:not([data-reveal]) #scr-screen { grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: "top room" "score score" "sp leave"; } }
+  @media (max-aspect-ratio: 1/1) { body.teams[data-stage="result"]:not([data-reveal]) #scTop li.tx { flex-direction: column; gap: 0; } #scTop li.tx .thead { display: flex; } }
   @media (max-width: 599px) { body.teams #scTop li { padding: .3em; } #scTop .thead { gap: 0 .25em; } }
   @media (max-aspect-ratio: 1/1) and (max-width: 599px) { /* スマホの幅では全員分が1画面に入らないので、縦に送る */
     body.teams[data-scr="scr-screen"][data-stage="result"]:not([data-reveal]) { height: auto; overflow: visible; } body.teams[data-stage="result"]:not([data-reveal]) #scr-screen { height: auto; min-height: 100vh; }
-    body.teams[data-stage="result"]:not([data-reveal]) #scTop { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } #scTop .tmem { font-size: 13px; }
+    body.teams[data-stage="result"]:not([data-reveal]) #scTop, body.teams[data-stage="result"]:not([data-reveal]) #scTop.withfree { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; grid-auto-flow: row; } body.teams[data-stage="result"]:not([data-reveal]) #scTop li.tx { grid-row: auto; flex-direction: column; gap: 0; } #scTop .tmem { font-size: 13px; }
   }
   /* 横向きのスマホのように背が低いときは、1画面に詰め込まず縦に送れるようにする */
   @media (max-height: 480px) {
-    body[data-scr="scr-screen"] { height: auto; overflow: visible; --u: 1vw; } #scr-screen { height: auto; min-height: 100vh; } #scFinal { flex: none; overflow: visible; } body[data-reveal] #scFinal { --u: min(1vw, 1.7vh); } #scTop, body[data-stage="correct"] #scTop { grid-auto-rows: auto; } #scTop li { padding: .2em .6em; } body.teams[data-scr="scr-screen"] #scTop { grid-template-rows: none; grid-auto-flow: row; } #scSp { grid-area: auto; grid-column: 1 / -1; max-width: none; }
+    body[data-scr="scr-screen"] { height: auto; overflow: visible; --u: 1vw; } #scr-screen { height: auto; min-height: 100vh; } #scFinal { flex: none; overflow: visible; } body[data-reveal] #scFinal { --u: min(1vw, 1.7vh); } #scTop, body[data-stage="correct"] #scTop { grid-auto-rows: auto; } #scTop li { padding: .2em .6em; } body.teams[data-scr="scr-screen"] #scTop, body.teams[data-stage="result"]:not([data-reveal]) #scTop.withfree { grid-template-rows: none; grid-auto-flow: row; } body.teams[data-stage="result"]:not([data-reveal]) #scTop li.tx { grid-row: auto; flex-direction: column; gap: 0; } #scSp { grid-area: auto; grid-column: 1 / -1; max-width: none; }
   }
   /* 横向きのスマホ：ボタンを画面に収める */
   @media (max-height: 480px) and (orientation: landscape) {
@@ -637,7 +644,7 @@
     </div>
   </div>
   <p class="hp-note">⏱ カウントが0になっても、自動では移りません。</p>
-  <p class="hp-note">🎨 参加者が13人以上のときは、出題者が<kbd>🎨 チーム分け</kbd>を押すと、ランダムで6チームに分かれて、チームの合計点で競えます。チーム名は出題者が変えられます。チーム戦の結果発表では、チームの順位に続けて、個人の3位から1位も発表します。</p>
+  <p class="hp-note">🎨 参加者が4人以上のときは、出題者が<kbd>チーム分け</kbd>を押すと、人数に合わせて2〜6チームに分かれて、チームの合計点で競えます。ランダムに分けるか、参加者が自分でチームを選ぶかを、出題者が決められます。チーム名は出題者が変えられます。チーム戦の結果発表では、チームの順位に続けて、個人の3位から1位も発表します。</p>
 
   <h3>用意するもの</h3>
   <div class="hp-prep">
@@ -862,7 +869,8 @@
   <div class="h-players">
   <h3>参加者</h3>
   <div id="teamBox" class="hidden">
-    <div class="teamctl"><button id="btnTeams" class="bigbtn sub"></button><button id="btnTeamsOff" class="bigbtn sub">チームを解散</button></div>
+    <p id="teamMode"></p>
+    <div class="teamctl"><button id="btnTeams" class="bigbtn sub"></button><button id="btnTeamsPick" class="bigbtn sub"></button><button id="btnTeamsOff" class="bigbtn sub">チームを解散</button></div>
     <div id="teamNames"></div>
   </div>
   <ul id="playerList" class="plist"></ul>
@@ -887,6 +895,7 @@
   <div class="hrow"><span id="plQnum">第1問</span><span id="plRoom">部屋 ----</span></div>
   <div id="plScore">あなたの得点 <b id="plPoint">0</b>点</div>
   <p id="plTeam" class="hidden"></p>
+  <details id="plPick" class="hidden"><summary id="plPickLabel"></summary><div id="plPickList"></div></details>
   <div id="plStatus" class="statebox">待機中…先生の合図を待ってね</div>
   <p id="plArtist" class="gotline hidden" data-fit></p>
   <div id="plTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div></div>
@@ -910,7 +919,8 @@
      meta   : { state: "waiting"|"open"|"judged"|"result"（結果発表）, qnum, winnerId, winnerName, hostId, createdAt,
                 reveal（結果発表の進み具合。0 = 待機／3・2・1 = その順位まで発表／9 = 全員の順位。チーム戦ではチームの 3・2・1 のあとに 13・12・11 = 個人の3位・2位・1位 が続く）,
                 roll（ドラムロール中だけ { n: これから発表する段階（reveal と同じ数字）, at: 開始時刻 }。名前や得点は入れない）,
-                teams（チーム戦の所属。{ playerId: 0〜5 }）, teamNames（6チームの名前。これがある間がチーム戦モード）,
+                teams（チーム戦の所属。{ playerId: 0〜5。得点を持って退室した人は -1 }）, teamNames（チームの名前。これがある間がチーム戦モードで、件数がチーム数）,
+                teamMode（チームの組み方。"random" = ランダム／"pick" = 参加者が選ぶ）,
                 answerTitle, answerArtist }  ← 答え。正解の確定と同時に載せ、次の問題・早押し開始で消す
      players/{playerId} : { name, joinedAt }
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
@@ -2220,27 +2230,37 @@ function scoreRows(){ // 点数の高い順。同点は pid 順（部屋を開�
   return ranked(rows);
 }
 /* ---------- チーム戦 ----------
-   meta/teamNames（6件の配列）がある間がチーム戦モード。所属は meta/teams/{pid} に 0〜5 で持ち、合計は表示のたびに meta/scores から計算する。
+   meta/teamNames（チーム数と同じ件数の配列）がある間がチーム戦モード。組み方は meta/teamMode（random／pick）。所属は meta/teams/{pid} に 0〜5 で持ち、合計は表示のたびに meta/scores から計算する。
    合計に入れるのは所属が残っている人。画面を消すなどの通信切れでは players から消えても所属は残し、
-   退室（本人）と削除（ホスト）のときだけ所属を消す。参加者が meta に書くのは、退室のときに自分の所属を消すことだけ */
+   退室（本人）と削除（ホスト）のときだけ所属を消す。参加者が meta に書くのは、meta/teams の自分の分だけ（選べるモードで選んだとき・退室のとき）。
+   選べるモードでは、未所属の得点者も個人の部に出す。通信切れの人と見分けるため、得点を持って退室した人は、所属を消すかわりに -1（退室ずみ）にする */
 const TEAM_DEFAULTS = ["レッドチーム", "ブルーチーム", "イエローチーム", "グリーンチーム", "パープルチーム", "オレンジチーム"];
-const TEAM_MIN = 13, TEAM_NAME_MAX = 12;
+const TEAM_MIN = 4, TEAM_NAME_MAX = 12, TEAM_LEFT = -1;
 const teamsOn = () => !!S.meta && !!S.meta.teamNames;
+const teamsPick = () => teamsOn() && S.meta.teamMode === "pick"; // 参加者が自分で選ぶモード
+const teamCount = () => Math.min(S.meta.teamNames.length, TEAM_DEFAULTS.length);
+const teamCountFor = n => Math.min(TEAM_DEFAULTS.length, Math.floor(n / 2)); // 1チーム2人以上
+const teamIds = n => TEAM_DEFAULTS.map((_, i) => i).slice(0, n);
 const teamName = i => S.meta.teamNames[i] || TEAM_DEFAULTS[i];
-function teamOf(pid){ const i = teamsOn() && S.meta.teams ? S.meta.teams[pid] : null; return TEAM_DEFAULTS[i] ? i : null; } // 決まっていなければ null
+const teamMark = pid => teamsOn() && S.meta.teams ? S.meta.teams[pid] : undefined;
+function teamOf(pid){ const i = teamMark(pid); return i >= 0 && i < teamCount() ? i : null; } // 決まっていなければ null
 function teamRows(){ // 合計の高い順。同点は順位を同じにして、色の順に並べる
-  const all = scoreRows(), rows = TEAM_DEFAULTS.map((_, i) => {
+  const all = scoreRows(), rows = teamIds(teamCount()).map(i => {
     const members = all.filter(x => teamOf(x.pid) === i);
     return { team: i, name: teamName(i), members, pt: members.reduce((n, x) => n + x.pt, 0) };
   }).sort((a, b) => (b.pt - a.pt) || (a.team - b.team));
   return ranked(rows);
 }
-const teamLabel = i => "<i class=\"tc t" + i + "\"></i>" + esc(teamName(i));
+const teamLabel = i => i === null ? "<i class=\"tc tx\"></i>チーム未所属" : "<i class=\"tc t" + i + "\"></i>" + esc(teamName(i));
+const memberTags = xs => "<div class=\"tmem\" data-fitbox>" + xs.map(m => "<span>" + esc(m.name) + " <b>" + m.pt + "</b>点</span>").join("") + "</div>";
 function renderTeams(id, withMembers){
-  $(id).classList.toggle("hidden", !teamsOn());
+  const free = withMembers && teamsPick() ? soloRows().filter(x => teamOf(x.pid) === null) : []; // 選べるモードの「全員の順位」には、未所属の人も出す
+  $(id).classList.toggle("hidden", !teamsOn()); $(id).classList.toggle("withfree", !!free.length);
+  if (teamsOn()) { $(id).style.setProperty("--tn", teamCount()); $(id).style.setProperty("--th", Math.ceil(teamCount() / 2)); $(id).style.setProperty("--fr", Math.min(1.4, .5 + free.length / 40) + "fr"); }
   $(id).innerHTML = !teamsOn() ? "" : teamRows().map(x => "<li class=\"t" + x.team + (x.pt && x.rank <= 3 ? " r" + x.rank : "") + (x.team === teamOf(myPid) ? " me" : "") + "\"><div class=\"thead\"><span class=\"srank\">" + (x.pt ? x.rank : "–") +
     "</span><span class=\"sname\" data-fit=\"name\">" + teamLabel(x.team) + "</span><span class=\"tnum\">" + x.members.length + "人</span><span class=\"spt\">" + x.pt + "<small>点</small></span></div>" +
-    (withMembers ? "<div class=\"tmem\" data-fitbox>" + x.members.map(m => "<span>" + esc(m.name) + " <b>" + m.pt + "</b>点</span>").join("") + "</div>" : "") + "</li>").join("");
+    (withMembers ? memberTags(x.members) : "") + "</li>").join("") +
+    (free.length ? "<li class=\"tx\"><div class=\"thead\"><span class=\"srank\">–</span><span class=\"sname\" data-fit=\"name\">" + teamLabel(null) + "</span><span class=\"tnum\">" + free.length + "人</span></div>" + memberTags(free) + "</li>" : "");
 }
 function renderRanking(id, max){ // 順位表。チーム戦ではチームの順位とメンバー、ふだんは個人の順位
   $(id).classList.toggle("tlist", teamsOn());
@@ -2248,50 +2268,66 @@ function renderRanking(id, max){ // 順位表。チーム戦ではチームの�
 }
 const rankRows = () => teamsOn() ? teamRows() : scoreRows(); // 結果発表の対象
 const rankName = x => teamsOn() ? teamLabel(x.team) : esc(x.name) + " さん";
-const soloRows = () => ranked(scoreRows().filter(x => teamOf(x.pid) !== null)); // チーム戦の「個人の部」の対象。チームの合計と同じく、所属が残っている人
-const teamDot = pid => "<i class=\"tc t" + teamOf(pid) + "\"></i>";
+const soloRows = () => ranked(scoreRows().filter(x => teamsPick() ? teamMark(x.pid) !== TEAM_LEFT : teamOf(x.pid) !== null)); // チーム戦の「個人の部」の対象。ランダムでは所属が残っている人、選べるモードでは未所属も含めて退室していない人
+const teamDot = pid => "<i class=\"tc t" + (teamOf(pid) === null ? "x" : teamOf(pid)) + "\"></i>";
 const soloName = x => "<li><span data-fit=\"name\">" + esc(x.name) + " さん</span>" + "<span class=\"ct\" data-fit=\"name\">" + teamLabel(teamOf(x.pid)) + "</span></li>"; // 個人の部：名前の下に所属チーム
 const isChampion = pid => champions().some(x => teamsOn() ? x.team === teamOf(pid) : x.pid === pid);
 const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
-async function hostTeams(){ // 入室中の全員を分ける（もう一度押すと分け直し）。参加者とチームの順をそれぞれ混ぜ、1人ずつ順に配るので、人数の差は1人以内になる
+const nextTeamNames = k => teamIds(k).map(i => teamsOn() && i < teamCount() ? teamName(i) : TEAM_DEFAULTS[i]); // 変えた名前は、分け直しても残す
+async function hostTeams(){ // ランダムモード：入室中の全員を分ける（もう一度押すと分け直し）。参加者とチームの順をそれぞれ混ぜ、1人ずつ順に配るので、人数の差は1人以内になる
   const pids = Object.keys(S.players || {});
   if (!S.meta || atResult() || pids.length < TEAM_MIN) return;
-  const order = shuffled([0, 1, 2, 3, 4, 5]), teams = {};
-  shuffled(pids).forEach((pid, i) => { teams[pid] = order[i % 6]; });
-  try { await roomRef().child("meta").update({ teams, teamNames: TEAM_DEFAULTS.map((_, i) => teamsOn() ? teamName(i) : TEAM_DEFAULTS[i]) }); } catch (e) {}
+  const k = teamCountFor(pids.length), order = shuffled(teamIds(k)), teams = {};
+  shuffled(pids).forEach((pid, i) => { teams[pid] = order[i % k]; });
+  try { await roomRef().child("meta").update({ teams, teamNames: nextTeamNames(k), teamMode: "random" }); } catch (e) {}
+}
+async function hostTeamsPick(){ // 選べるモード：全員を未所属にして、参加者に選んでもらう（もう一度押すと選び直し）
+  const pids = Object.keys(S.players || {});
+  if (!S.meta || atResult() || pids.length < TEAM_MIN) return;
+  const teams = {}; // いま部屋にいない得点者は退室ずみとして扱う（つながり直したら watchTeams が未所属に戻す）
+  Object.keys(S.meta.scores || {}).forEach(pid => { if (scoreOf(pid) && !pids.includes(pid)) teams[pid] = TEAM_LEFT; });
+  try { await roomRef().child("meta").update({ teams, teamNames: nextTeamNames(teamCountFor(pids.length)), teamMode: "pick" }); } catch (e) {}
+}
+function pickTeam(i){ // 参加者が自分のチームを選ぶ。発表の途中で合計が変わらないよう、結果発表の間は選べない
+  if (role !== "player" || !teamsPick() || atResult() || !(S.players || {})[myPid] || !(i >= 0 && i < teamCount()) || teamOf(myPid) === i) return;
+  roomRef().child("meta").update({ ["teams/" + myPid]: i }).catch(() => {});
 }
 async function hostTeamsOff(){
-  try { await roomRef().child("meta").update({ teams: null, teamNames: null }); } catch (e) {}
+  try { await roomRef().child("meta").update({ teams: null, teamNames: null, teamMode: null }); } catch (e) {}
 }
 function hostTeamName(i, value){ // 空欄は初期値に戻す
   const name = [...value.trim()].slice(0, TEAM_NAME_MAX).join("") || TEAM_DEFAULTS[i];
-  if (role === "host" && teamsOn() && name !== teamName(i)) roomRef().child("meta").update({ ["teamNames/" + i]: name }).catch(() => {});
+  if (role === "host" && teamsOn() && i < teamCount() && name !== teamName(i)) roomRef().child("meta").update({ ["teamNames/" + i]: name }).catch(() => {});
 }
 let teamJoining = false, teamTried = "", teamTriedAt = 0;
-function watchTeams(){ // ホストだけ：所属のない参加者（途中から入った人）を、いちばん人数の少ないチームへ入れる
+function watchTeams(){ // ホストだけ。ランダムモード：所属のない参加者（途中から入った人）を、いちばん人数の少ないチームへ入れる。選べるモード：戻ってきた人の「退室ずみ」を消す
   if (role !== "host" || teamJoining || !teamsOn()) return;
   teamJoining = true;
   Promise.resolve().then(() => { // 1回の更新で届く複数の通知が済んでから見る
     teamJoining = false;
     if (role !== "host" || !teamsOn()) return;
     // 結果発表の途中で合計が変わらないよう、点を持って戻ってきた人は、発表が終わってから入れる
-    const news = Object.keys(S.players || {}).filter(pid => teamOf(pid) === null && !(atResult() && scoreOf(pid)));
+    const news = Object.keys(S.players || {}).filter(pid => (teamsPick() ? teamMark(pid) === TEAM_LEFT : teamOf(pid) === null) && !(atResult() && scoreOf(pid)));
     if (!news.length) { teamTried = ""; return; }
     const key = news.join();
     if (teamTried === key && Date.now() - teamTriedAt < 3000) return; // 書けなかったとき、続けざまに書き直さない
     teamTried = key; teamTriedAt = Date.now();
     const size = teamRows().reduce((a, x) => { a[x.team] = x.members.length; return a; }, []), up = {};
-    news.forEach(pid => { const i = shuffled([0, 1, 2, 3, 4, 5]).sort((a, b) => size[a] - size[b])[0]; size[i]++; up["teams/" + pid] = i; });
+    news.forEach(pid => { if (teamsPick()) { up["teams/" + pid] = null; return; } const i = shuffled(teamIds(teamCount())).sort((a, b) => size[a] - size[b])[0]; size[i]++; up["teams/" + pid] = i; });
     roomRef().child("meta").update(up).catch(() => {});
   });
 }
 function renderTeamBox(){ // ホストのチーム分けと、名前の入力欄。入力中の欄は書き換えない
-  const on = teamsOn(), enough = Object.keys(S.players || {}).length >= TEAM_MIN, box = $("teamNames");
+  const on = teamsOn(), pick = teamsPick(), pids = Object.keys(S.players || {}), enough = pids.length >= TEAM_MIN, box = $("teamNames"), k = "（" + teamCountFor(pids.length) + "チーム）";
+  const free = pick ? pids.filter(pid => teamOf(pid) === null).length : 0;
   $("teamBox").classList.toggle("hidden", !on && !enough); $("teamBox").classList.toggle("on", on);
-  $("btnTeams").classList.toggle("hidden", !enough); $("btnTeams").textContent = on ? "🎨 もう一度分ける" : "🎨 チーム分け（6チーム）";
+  $("btnTeams").classList.toggle("hidden", !enough); $("btnTeamsPick").classList.toggle("hidden", !enough);
+  $("btnTeams").innerHTML = (!on ? "🎨 チーム分け" : pick ? "🎨 ランダムで分け直す" : "🎨 もう一度分ける") + "<small>" + (pick ? "均等に" : "ランダム") + k + "</small>";
+  $("btnTeamsPick").innerHTML = (!on ? "🙋 チーム分け" : pick ? "🙋 全員選び直す" : "🙋 選べるモードに切り替える") + "<small>" + (on ? "全員未所属に" : "参加者が選ぶ") + k + "</small>";
+  $("teamMode").innerHTML = !on ? "" : pick ? "🙋 選べるモード（" + teamCount() + "チーム）・" + (free ? "未所属 <b>" + free + "</b>人" : "全員がチームを選びました") : "🎨 ランダムモード（" + teamCount() + "チーム）";
   renderTeams("hostTeams");
   if (!on) return;
-  if (!box.children.length) box.innerHTML = TEAM_DEFAULTS.map((n, i) => "<label class=\"t" + i + "\"><i class=\"tc\"></i><input data-team=\"" + i + "\" maxlength=\"" + TEAM_NAME_MAX + "\" placeholder=\"" + n + "\" aria-label=\"" + n + "の名前\" autocomplete=\"off\"><span></span></label>").join("");
+  if (box.children.length !== teamCount()) box.innerHTML = TEAM_DEFAULTS.slice(0, teamCount()).map((n, i) => "<label class=\"t" + i + "\"><i class=\"tc\"></i><input data-team=\"" + i + "\" maxlength=\"" + TEAM_NAME_MAX + "\" placeholder=\"" + n + "\" aria-label=\"" + n + "の名前\" autocomplete=\"off\"><span></span></label>").join("");
   const rows = teamRows();
   box.querySelectorAll("input").forEach((el, i) => {
     if (el !== document.activeElement) el.value = teamName(i);
@@ -2302,8 +2338,26 @@ function renderMyTeam(){
   const on = teamsOn(), i = teamOf(myPid), el = $("plTeam"), scr = $("scr-player"), me = on ? teamRows().find(x => x.team === i) : null;
   TEAM_DEFAULTS.forEach((_, k) => { el.classList.toggle("t" + k, k === i); scr.classList.toggle("t" + k, k === i); }); scr.classList.toggle("inteam", i !== null);
   el.classList.toggle("hidden", !on);
-  el.innerHTML = !on ? "" : !me ? "チームを決めています…" : "<strong>" + teamLabel(i) + "</strong>チーム合計 <b>" + me.pt + "</b>点・" + (me.pt ? "<b>" + me.rank + "</b>位" : "順位なし");
-  renderTeams("plTeams");
+  el.innerHTML = !on ? "" : !me ? (teamsPick() ? "<strong>チーム未所属</strong>下のボタンで、入りたいチームを選んでね" : "チームを決めています…") : "<strong>" + teamLabel(i) + "</strong>チーム合計 <b>" + me.pt + "</b>点・" + (me.pt ? "<b>" + me.rank + "</b>位" : "順位なし");
+  renderTeams("plTeams"); renderPick();
+}
+let pickShut = 0;
+function renderPick(){ // チームを選ぶボタン。押している途中で消えないよう、ボタンは作り直さずに中身だけ替える
+  const on = teamsPick(), box = $("plPick"), list = $("plPickList"), mine = teamOf(myPid), was = box.dataset.mine;
+  box.classList.toggle("hidden", !on);
+  if (!on) { delete box.dataset.mine; return; }
+  if (list.children.length !== teamCount()) list.innerHTML = teamIds(teamCount()).map(i => "<button type=\"button\" class=\"t" + i + "\" data-pick=\"" + i + "\"><i class=\"tc\"></i><span class=\"sname\" data-fit=\"name\"></span><span class=\"tnum\"></span></button>").join("");
+  const rows = teamRows();
+  [...list.children].forEach((b, i) => {
+    b.querySelector(".sname").textContent = teamName(i); b.querySelector(".tnum").textContent = rows.find(x => x.team === i).members.length + "人";
+    b.classList.toggle("on", i === mine); b.setAttribute("aria-pressed", i === mine);
+  });
+  $("plPickLabel").textContent = mine === null ? "🙋 チームを選ぶ" : "🙋 チームを選び直す";
+  if (was === String(mine)) return;
+  box.dataset.mine = mine; clearTimeout(pickShut);
+  if (mine === null) box.open = true; // 未所属の間は開いておく
+  else if (was !== undefined) pickShut = setTimeout(() => { box.open = false; }, 600); // すぐ畳むと、続けて触れた指が早押しボタンに当たる
+  else box.open = false;
 }
 function renderScores(id, max){
   $(id).innerHTML = scoreRows().slice(0, max).map(x => "<li class=\"" + (x.pt && x.rank <= 3 ? "r" + x.rank : "") + (x.pid === myPid ? " me" : "") + "\"><span class=\"srank\">" + (x.pt ? x.rank : "–") +
@@ -2317,7 +2371,8 @@ const isSolo = step => step > SOLO;
 const stepRank = step => isSolo(step) ? step - SOLO : step === REVEAL_ALL ? 1 : step;
 const stepRows = step => isSolo(step) ? soloRows() : rankRows();
 const stepLabel = step => (isSolo(step) ? "個人" : "") + stepRank(step) + "位";
-function finalStep(){ return !atResult() ? null : champions().length ? S.meta.reveal || 0 : REVEAL_ALL; }
+const anyPoint = () => [...rankRows(), ...(teamsOn() ? soloRows() : [])].some(x => x.pt);
+function finalStep(){ return !atResult() ? null : anyPoint() ? S.meta.reveal || 0 : REVEAL_ALL; }
 /* 次に発表する段階。得点のある人（チーム）がいる順位だけを 3位→2位→1位 とたどる（同点で欠けた順位は飛ばす）。
    チーム戦ではチームの部のあとに個人の部が続き、最後に全員の順位を出す。もうなければ null */
 function nextStep(){
@@ -2342,7 +2397,7 @@ function renderChamp(id, podId){ // 発表中の順位を大きく（id）、発
   const win = rows.filter(x => x.rank === rank), n = win.length, more = n > 8 ? n - 7 : 0;
   el.classList.toggle("none", !n); el.classList.toggle("p2", rank === 2); el.classList.toggle("p3", rank === 3);
   el.classList.toggle("roll", !!roll);
-  el.innerHTML = step === null ? "" : roll ? "<p class=\"fd\">🥁</p><p class=\"fl\" data-fit>" + (solo ? "個人 " : "") + "第" + stepRank(roll) + "位は…</p>" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (rows.length ? "これから順位を発表します" : "まだ得点が入っていません") + "</p>"
+  el.innerHTML = step === null ? "" : roll ? "<p class=\"fd\">🥁</p><p class=\"fl\" data-fit>" + (solo ? "個人 " : "") + "第" + stepRank(roll) + "位は…</p>" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (!anyPoint() ? "まだ得点が入っていません" : step === REVEAL_ALL ? "得点の入ったチームはありません" : "これから順位を発表します") + "</p>"
     : "<p class=\"fl\">" + (step === REVEAL_ALL ? "🏆 優勝" : solo ? ["", "🏆 ", "🥈 ", "🥉 "][rank] + stepLabel(step) : ["", "🏆 1位・優勝", "🥈 2位", "🥉 3位"][rank]) + "</p><ul class=\"fn n" + Math.min(n, 4) + (solo ? " solo" : "") + "\">" + win.slice(0, more ? 7 : 8).map(x => solo ? soloName(x) : "<li data-fit=\"name\">" + rankName(x) + "</li>").join("") + (more ? "<li class=\"more\">ほか" + more + "人</li>" : "") +
       "</ul><p class=\"fp\"><b>" + win[0].pt + "</b>点</p>";
   $(podId).innerHTML = !step || step === REVEAL_ALL ? "" : [2, 3].filter(k => k > stepRank(cur)).map(k => {
@@ -2542,7 +2597,7 @@ function hostRender(){
   }
   // 参加者
   $("playerList").innerHTML = Object.keys(players).map(pid =>
-    "<li><span class=\"pname\">" + esc(players[pid].name) + (teamOf(pid) !== null ? "<span class=\"pteam\">" + teamLabel(teamOf(pid)) + "</span>" : "") + "</span>" +
+    "<li><span class=\"pname\">" + esc(players[pid].name) + (teamOf(pid) !== null || teamsPick() ? "<span class=\"pteam" + (teamOf(pid) === null ? " free" : "") + "\">" + teamLabel(teamOf(pid)) + "</span>" : "") + "</span>" +
     "<button class=\"kbtn\" data-kick=\"" + pid + "\">削除</button></li>").join("");
   // 効果音：新しい早押し（判定の音は watchSounds）
   if (role === "host") {
@@ -2714,7 +2769,8 @@ async function leaveRoom(){
       r.onDisconnect().cancel();
       r.remove();
     });
-    if (teamOf(myPid) !== null) db.ref(base + "/meta").update({ ["teams/" + myPid]: null }).catch(() => {}); // players を消した後に書く（逆だと、ホストが入れ直してしまう）
+    const left = teamsPick() && scoreOf(myPid) ? TEAM_LEFT : null;
+    if (left || teamOf(myPid) !== null) db.ref(base + "/meta").update({ ["teams/" + myPid]: left }).catch(() => {}); // players を消した後に書く（逆だと、ホストが入れ直してしまう）
   } catch (e) {}
   unlistenAll(); roomCode = null; role = null; show("scr-role");
 }
@@ -2773,9 +2829,9 @@ function playerRender(){
     if (!all) { ["plFinalLabel", "plFinalRank", "plFinalPoint", "plFinalList"].forEach(id => { $(id).textContent = ""; }); return; } // 自分の順位は最後に出す
     const team = teamOf(myPid), me = rankRows().find(x => teamsOn() ? x.team === team : x.pid === myPid), pt = me ? me.pt : 0, win = !!pt && me.rank === 1;
     if (teamsOn() && me) $("plFinalLabel").innerHTML = teamLabel(team) + (win ? "<br>🏆 優勝おめでとう！" : "");
-    else $("plFinalLabel").textContent = win ? "🏆 優勝おめでとう！" : teamsOn() ? "チームに入っていません" : "あなたの順位";
+    else $("plFinalLabel").textContent = win ? "🏆 優勝おめでとう！" : teamsOn() ? (teamsPick() ? "チーム未所属" : "チームに入っていません") : "あなたの順位";
     $("plFinalRank").innerHTML = pt ? "<b>" + me.rank + "</b>位" : "<b>–</b>"; // 0点は、順位表と同じく順位を付けない
-    $("plFinalPoint").innerHTML = (teamsOn() ? "合計 " : "") + "<b>" + pt + "</b>点" + (teamsOn() ? "<br>あなた " + scoreOf(myPid) + "点" : "");
+    $("plFinalPoint").innerHTML = teamsOn() && !me ? "あなた <b>" + scoreOf(myPid) + "</b>点" : (teamsOn() ? "合計 " : "") + "<b>" + pt + "</b>点" + (teamsOn() ? "<br>あなた " + scoreOf(myPid) + "点" : "");
     $("plFinalLabel").parentNode.classList.toggle("none", !win);
     renderRanking("plFinalList");
     return;
@@ -2862,7 +2918,7 @@ function screenRender(){
   const all = finalStep() === REVEAL_ALL;
   $("scTop").classList.toggle("tlist", teamsOn());
   if (teamsOn()) renderTeams("scTop", all); else { $("scTop").classList.remove("hidden"); renderScores("scTop", 10); }
-  document.querySelector(".sc-score h3").textContent = !teamsOn() ? "🏆 TOP10" : !all ? "🏆 チーム順位" : champions().length ? "🏆 全チームの順位" : "🏆 結果発表　まだ得点が入っていません";
+  document.querySelector(".sc-score h3").textContent = !teamsOn() ? "🏆 TOP10" : !all ? "🏆 チーム順位" : anyPoint() ? "🏆 全チームの順位" : "🏆 結果発表　まだ得点が入っていません";
   $("scList").innerHTML = (meta ? sortedBuzzes() : []).map((b, i) => {
     const got = gotArtist(b.pid), isLocked = !!locked[b.pid] && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open";
     return "<li class=\"" + (got ? "got" : isLocked ? "locked" : i === 0 ? "first" : "") + "\"><span class=\"rank\">" + (i + 1) + "位</span>" +
@@ -2960,7 +3016,9 @@ $("buzzList").addEventListener("click", e => {
   hostJudge(b.dataset.pid, b.dataset.judge);
 });
 $("btnTeams").addEventListener("click", hostTeams);
+$("btnTeamsPick").addEventListener("click", hostTeamsPick);
 $("btnTeamsOff").addEventListener("click", hostTeamsOff);
+$("plPickList").addEventListener("click", e => { const b = e.target.closest("[data-pick]"); if (b) pickTeam(+b.dataset.pick); });
 { // チーム名：入力のたびに反映する（かな漢字の変換中は待つ）。欄を離れたら、反映した名前をそのまま出す
   const box = $("teamNames"), send = e => { if (!e.isComposing) hostTeamName(+e.target.dataset.team, e.target.value); };
   box.addEventListener("input", send); box.addEventListener("compositionend", e => hostTeamName(+e.target.dataset.team, e.target.value));

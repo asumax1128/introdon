@@ -686,7 +686,7 @@
     </div>
     <div class="hp-src">
       <h4>🎧 ソロモード</h4>
-      <p>1台で、1人で遊べます。タイトル画面で<kbd>ソロモード</kbd>を押し、曲を用意して<kbd>スタート</kbd>。分かったら<kbd>わかった！</kbd>を押し、曲名を1文字ずつ選びます（1曲につき2点）。</p>
+      <p>1台で、1人で遊べます。タイトル画面で<kbd>ソロモード</kbd>を押し、曲を用意して<kbd>スタート</kbd>。分かったら<kbd>わかった！</kbd>を押し、曲名を1文字ずつ選びます（1曲につき2点）。<kbd>わからない！</kbd>を押すと、答えを見て次の曲へ進めます。</p>
     </div>
   </div>
 
@@ -955,6 +955,7 @@
   <div id="soloBuzz" class="buzzwrap hidden"><button id="btnSoloBuzz" class="buzz ready">わかった！</button></div>
   <div id="soloResult" class="result hidden"></div>
   <button id="btnSoloNext" class="bigbtn host hidden">次の問題へ</button>
+  <button id="btnSoloGiveUp" class="bigbtn sub hidden">わからない！</button>
   <button id="btnSoloEnd" class="bigbtn sub hidden">終わる（結果を見る）</button>
   <button id="btnSoloAgain" class="bigbtn host hidden">もう一度遊ぶ</button>
   <button id="btnSoloQuit" class="bigbtn sub">タイトルへもどる</button>
@@ -2275,7 +2276,7 @@ function renderSource(){
   renderNow();
 }
 /* 判定の後の自動再開。この問題で自動停止した曲だけを流す（hostJudge から呼ぶ）。
-     正解 … サビ（chorusAt）から1回流す　　不正解 … ほかに待っている人がいなければ、止めた位置から流し、次の早押しでまた止める（同じ問題の中でくり返す） */
+     大正解・曲のみ正解 … サビ（chorusAt）から1回流す　　不正解・アーティストのみ正解 … ほかに待っている人がいなければ、止めた位置から流し、次の早押しでまた止める（同じ問題の中でくり返す） */
 let autoStop = null;                             // いま効いている自動停止の結果（true か、止まったかを返す Promise）。なければ null
 let resumingStop = null;                         // 再開を頼んだが、まだ流せていない自動停止。流せる前に次の人が押したら autoStop に戻す
 let autoResumeSeq = 0;                           // 増やすと、まだ流していない自動再開を取り消す
@@ -2290,7 +2291,7 @@ function autoPause(again){ // again：同じ問題での2回目以降。鳴っ�
   // 2回目の停止が（もう止まっていて）失敗しても、流せないままの前の停止を有効とする（1位が抜けて押し直しになったときなど）
   autoStop = before === true || now === true ? true : before && now ? Promise.all([before, now]).then(oks => oks.some(Boolean)) : before || now || null;
 }
-function resumeAfterJudge(still, delayMs, chorus){ // still：まだ流してよいか。delayMs：正解ファンファーレが鳴り終わるまで再開を遅らせる。chorus：サビへ飛ぶ（正解のとき）
+function resumeAfterJudge(still, delayMs, chorus){ // still：まだ流してよいか。delayMs：正解ファンファーレが鳴り終わるまで再開を遅らせる。chorus：サビへ飛ぶ（問題が終わる正解のとき）
   const stopped = autoStop, seq = ++autoResumeSeq, track = spAnswerTrack;
   autoStop = null;
   if (!stopped) return;
@@ -2970,7 +2971,7 @@ function soloBuzz(){
 function soloDone(won, ng){
   const my = S.meta;
   solo.n++;
-  Object.assign(my, { state: "judged", won, turn: null, quiz: { ...qzView(), out: !won, ng } });
+  Object.assign(my, { state: "judged", won, turn: null, quiz: { ...qzView(), out: !won && !my.gaveUp, ng } });
   qzStop();
   soloRender(); renderNow(); turnTick();
 }
@@ -2980,6 +2981,12 @@ function soloWin(){
   soloDone(true, ""); sndCorrect(2, 1);
   try { resumeAfterJudge(() => soloOn && S.meta === my && my.state === "judged", 1900, true); } catch (e) {}
 }
+function soloGiveUp(){ // 「わからない！」：曲が流れている間でも、回答の途中でも、不正解としてこの曲を終わりにする
+  if (!soloOn || S.meta.state !== "open" || S.meta.loading || !(qz || spAnswerTrack)) return;
+  S.meta.gaveUp = true;
+  if (!qz) { audio().pause(false); qzNew("solo", "あなた", spAnswerTrack); }
+  soloFail("");
+}
 function soloFail(ng){ soloDone(false, ng); clearAutoStop(); sndWrong(); }
 function soloNext(){ if (S.meta.state !== "judged") return; if (soloLeft() > 0) soloAsk(S.meta.qnum + 1); else soloEnd(); }
 function soloAgain(){ S.meta = soloMeta("waiting", 1); solo = { pt: 0, ok: 0, n: 0 }; soloRender(); }
@@ -2988,13 +2995,13 @@ function soloRender(){
   $("soloQnum").textContent = st === "result" ? "結果" : st === "waiting" && !solo.n ? "ソロモード" : "第" + m.qnum + "問";
   $("soloScore").innerHTML = st === "result" || (st === "waiting" && !solo.n) ? "" : "得点 <b>" + solo.pt + "</b>点";
   vis("soloSetup", st === "waiting"); $("btnSoloStart").textContent = solo.n ? "▶ 続きから" : "▶ スタート";
-  vis("soloTurn", st === "open" && !!x); vis("soloBuzz", st === "open" && !x); $("btnSoloBuzz").disabled = !!m.loading;
-  renderSlots("soloSlots", x && !(judged && m.won) ? x : null); renderOpts("soloOpts", st === "open" ? x : null);
+  vis("soloTurn", st === "open" && !!x); vis("soloBuzz", st === "open" && !x); $("btnSoloBuzz").disabled = $("btnSoloGiveUp").disabled = !!m.loading; vis("btnSoloGiveUp", st === "open");
+  renderSlots("soloSlots", x && !(judged && (m.won || !S.buzzes.solo)) ? x : null); renderOpts("soloOpts", st === "open" ? x : null);
   vis("btnSoloNext", judged && soloLeft() > 0); vis("btnSoloEnd", st === "open" || judged || (st === "waiting" && solo.n > 0));
   vis("btnSoloAgain", st === "result"); vis("btnSoloQuit", st === "waiting" || st === "result");
   res.className = "result" + (judged && !m.won ? " lose" : ""); vis("soloResult", judged || st === "result"); res.textContent = "";
   if (judged) {
-    res.textContent = m.won ? "🎉 せいかい！" : x.ng ? "❌ 不正解" : "⏱ 時間切れ";
+    res.textContent = m.won ? "🎉 せいかい！" : m.gaveUp ? "🤔 わからない" : x.ng ? "❌ 不正解" : "⏱ 時間切れ";
     addPoints(res, { winPoints: m.won ? POINTS.title : 0 }); addAnswer(res, { answerTitle: qzTrack.name, answerArtist: qzTrack.artist });
   }
   if (st === "result") res.innerHTML = "🏆 " + solo.pt + "点<span class=\"pts\">" + solo.n + "問中 " + solo.ok + "問 正解</span>";
@@ -3213,7 +3220,7 @@ async function hostJudge(pid, kind, track = spAnswerTrack){ // track：答えの
       Object.keys(gain).forEach(k => { up["meta/" + k] = gain[k]; });
       const writing = roomRef().update(up);
       const nobody = () => !!S.meta && S.meta.state === "open" && S.meta.qnum === q && !sortedBuzzes().some(x => x.pid !== pid && !isOut(x.pid));
-      if (nobody()) try { resumeAfterJudge(nobody, 650, kind === "artist"); } catch (e) {} // アーティストのみ正解のピンポン（約0.55秒）が終わってから流す
+      if (nobody()) try { resumeAfterJudge(nobody, 650); } catch (e) {} // アーティストのみ正解のピンポン（約0.55秒）が終わってから、止めた位置から流す（問題は続いているので、サビへは飛ばない）
       await writing;
     }
   } catch (e) { if (done) judgedQnum = null; } // 書き込めなかったときは、もう一度押せるように戻す
@@ -3523,6 +3530,7 @@ $("btnSoloStart").addEventListener("click", soloStart);
 $("btnSoloBuzz").addEventListener("click", soloBuzz);
 $("btnSoloNext").addEventListener("click", soloNext);
 $("btnSoloEnd").addEventListener("click", soloEnd);
+$("btnSoloGiveUp").addEventListener("click", soloGiveUp);
 $("btnSoloAgain").addEventListener("click", soloAgain);
 $("btnSoloQuit").addEventListener("click", soloQuit);
 $("btnRoleHelp").addEventListener("click", () => show("scr-help"));

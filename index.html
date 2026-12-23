@@ -582,6 +582,29 @@
     #plStatus { min-height: 0; padding: 8px; margin: 4px 0; } .buzz { min-width: 150px; min-height: 150px; border-width: 10px; font-size: 28px; }
     body[data-scr="scr-role"] header { padding-top: 10px; } body[data-scr="scr-role"] .logo { font-size: 32px; } .lead { margin: 8px 0; }
   }
+  /* 入力式モード・ソロモード：曲名のマス（.slots）と4択（.typeopts） */
+  .slots { --s: 46px; display: flex; flex-wrap: wrap; justify-content: center; gap: calc(var(--s) * .12); margin: 10px 0; }
+  .slots[data-size="m"] { --s: 34px; } .slots[data-size="s"] { --s: 26px; } .slots[data-size="x"] { --s: 19px; }
+  .slots span { display: grid; place-items: center; min-width: var(--s); height: calc(var(--s) * 1.15); padding: 0 .08em; border-radius: calc(var(--s) * .16); font-size: calc(var(--s) * .68); font-weight: 900; line-height: 1; background: var(--panel2); color: #a99bb3; border: 2px solid var(--line); }
+  .slots .ok { background: var(--gold); border-color: var(--gold); color: var(--gold-ink); } .slots .now { border-color: var(--gold); color: var(--gold); background: var(--floor); }
+  .slots .bad { background: var(--ng); border-color: #ffb4ab; color: #fff; } .slots .sp { min-width: calc(var(--s) * .4); padding: 0; background: none; border-color: transparent; }
+  .typeopts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; } .typeopts:empty { display: none; }
+  .typeopts button { min-height: min(24vw, 15vh, 120px); padding: 4px; border: 2px solid #96690a; border-radius: 14px; background: var(--ivory); color: #1a1220; font-size: min(12vw, 8vh, 60px); font-weight: 900; line-height: 1.1; cursor: pointer; box-shadow: 0 5px 0 rgba(0,0,0,.55); }
+  .typeopts button:disabled { opacity: .4; cursor: default; } .typeopts button.chosen { opacity: 1; background: var(--gold); } body[data-heat="0"] .typeopts { opacity: .4; pointer-events: none; }
+  #plType { order: 2; } #scr-player.typing #plTurn { margin: 0 auto; padding: 4px 0; } #scr-player.typing #plTurn .cd, #soloTurn .cd { --cd: min(26vw, 15vh, 130px); box-shadow: none; }
+  #scr-player.typing #plStatus { min-height: 0; margin: 6px 0; padding: 8px 10px; font-size: 17px; }
+  body.typemode #buzzList li.locked .tag, body.typemode #scList li.locked .tag { display: inline-block; max-width: 100%; color: var(--ivory); }
+  #scr-player.typing #plScore, #scr-player.typing #plTeam, #scr-player.typing #plPick { display: none; } #scr-player.typing #plType { margin: 0 0 auto; }
+  .modetx { margin: 8px 0 0; font-size: 14px; line-height: 1.6; color: var(--onlight); text-align: center; min-height: 3.2em; } #scr-hostcreate .srcsel { margin-top: 0; }
+  #soloBuzz { display: grid; place-items: center; }
+  @media (max-aspect-ratio: 1/1) and (max-width: 599px) { body.typemode[data-stage="answer"] #scr-screen .sc-score { display: none; } body.typemode[data-stage="answer"] #scr-screen { grid-template-rows: auto auto minmax(0, 1fr) auto; } }
+  #soloTurn { display: grid; place-items: center; margin: 10px 0; } #soloScore b { font-family: var(--num); font-size: 22px; color: var(--gold); }
+  /* ソロモードでは曲の用意だけに使う（流す・止める操作は出題の流れに任せ、曲名は出さない） */
+  #scr-solo #btnSpUseScreen, #scr-solo #btnSpStart, #scr-solo #spNow, #scr-solo #btnSpNext, #scr-solo #btnSpPause, #scr-solo #btnSpPlay, #scr-solo .filectl, #scr-solo #fileList { display: none; }
+  #scr-screen .slots { --s: calc(var(--u) * 8.4); margin: 0; } #scr-screen .slots[data-size="m"] { --s: calc(var(--u) * 5.6); } #scr-screen .slots[data-size="s"] { --s: calc(var(--u) * 4); } #scr-screen .slots[data-size="x"] { --s: calc(var(--u) * 2.8); }
+  body.typemode #scTurn { padding: calc(var(--u) * 1.2) calc(var(--u) * 2.4); } body.typemode #scTurn .cd { --cd: calc(var(--u) * 13); } body.typemode #scTurnName { font-size: calc(var(--u) * 5.6); }
+  #scResult.miss { background: linear-gradient(180deg, #3a2f45, var(--panel2)); color: var(--ivory); box-shadow: none; } #scResult.miss #scTitle { border-top-color: rgba(255,246,230,.3); }
+  #scTurn.out { background: linear-gradient(100deg, #6a1210, #2b1216); box-shadow: inset 0 0 0 calc(var(--u) * .35) #ff3d2e; } #scTurn.out .cd { display: none; } #scTurn.out #scTurnLabel { color: #ffb4ab; }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
   }
@@ -597,6 +620,7 @@
   <button id="btnRoleHost" class="bigbtn host">ホスト（先生）</button>
   <button id="btnRolePlayer" class="bigbtn player">プレイヤー（生徒）</button>
   <button id="btnRoleScreen" class="bigbtn sub">スクリーン表示</button>
+  <button id="btnRoleSolo" class="bigbtn sub">ソロモード（1人で遊ぶ）</button>
   <button id="btnHostResume" class="bigbtn sub hidden">前の部屋に戻る（ホスト）</button>
   <button id="btnRoleHelp" class="bigbtn sub">使い方</button>
   <p id="roleMsg" class="msg"></p>
@@ -653,6 +677,18 @@
   </div>
   <p class="hp-note">⏱ カウントが0になっても、自動では移りません。</p>
   <p class="hp-note">🎨 参加者が4人以上のときは、出題者が<kbd>チーム分け</kbd>を押すと、2〜6チーム（1チーム最大20人）に分かれて、チームの合計点で競えます。チーム数は、人数に合わせて出題者が選べます。ランダムに分けるか、参加者が自分でチームを選ぶかを、出題者が決められます。チーム名は出題者が変えられます。チーム戦の結果発表では、チームの順位に続けて、個人の3位から1位も発表します。</p>
+
+  <h3>ほかの遊び方</h3>
+  <div class="hp-prep">
+    <div class="hp-src">
+      <h4>⌨ 入力式モード</h4>
+      <p>部屋を作るときに<kbd>入力式</kbd>を選ぶと、答え合わせをアプリがします。早押しした人の端末に文字が4つずつ出るので、曲名を1文字ずつ選びます（1文字5秒）。全部合えば<b>2点</b>です。間違いや時間切れは不正解で、次の人が1文字目から答えます。「(feat. ○○)」のような付け足しは省いて出題します。だれも分からないときは、出題者が<kbd>答えを見せて終わる</kbd>を押します。Spotifyかファイルの曲が必要です。</p>
+    </div>
+    <div class="hp-src">
+      <h4>🎧 ソロモード</h4>
+      <p>1台で、1人で遊べます。タイトル画面で<kbd>ソロモード</kbd>を押し、曲を用意して<kbd>スタート</kbd>。分かったら<kbd>わかった！</kbd>を押し、曲名を1文字ずつ選びます（1曲につき2点）。</p>
+    </div>
+  </div>
 
   <h3>用意するもの</h3>
   <div class="hp-prep">
@@ -750,6 +786,11 @@
 <!-- ホスト：部屋作成 -->
 <section id="scr-hostcreate" class="scr hidden">
   <p class="lead">部屋を作ると4文字のコードが出ます。<br>そのコードをみんなに伝えてください。</p>
+  <div class="srcsel" role="group" aria-label="答え合わせのしかた">
+    <button id="btnModeJudge" aria-pressed="true">出題者が判定</button>
+    <button id="btnModeType" aria-pressed="false">入力式</button>
+  </div>
+  <p id="modeText" class="modetx"></p>
   <button id="btnCreateRoom" class="bigbtn host">部屋を作る</button>
   <button class="bigbtn sub" data-back>もどる</button>
   <p id="hostCreateMsg" class="msg"></p>
@@ -790,6 +831,7 @@
   <div class="sc-main">
     <div id="scResult" class="hidden"><p id="scWinner" data-fit></p><p id="scPoints" data-fit></p><p id="scTitle" data-fit></p><p id="scArtist" data-fit></p></div>
     <div id="scTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div><div class="who"><p id="scTurnLabel">🎤 回答中</p><p id="scTurnName" data-fit></p></div></div>
+    <div id="scSlots" class="slots hidden"></div>
     <p id="scArtistGot" class="gotline hidden" data-fit></p>
     <div id="scFinal" class="champ hidden"></div>
     <ol id="scPodium" class="podium"></ol>
@@ -815,9 +857,12 @@
     <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
     <button id="btnNext" class="bigbtn sub">次の問題へ<small>（早押しをリセット）</small></button>
   </div>
+  <button id="btnShowAnswer" class="bigbtn sub hidden">答えを見せて終わる</button>
+  <p id="hostMode" class="hidden"></p>
   <button id="hostNow" class="nowplaying hidden"></button>
   <div id="hostResult" class="result hidden"></div>
   <p id="hostArtist" class="gotline hidden" data-fit></p>
+  <div id="hostSlots" class="slots hidden"></div>
   <h3>早押しランキング</h3>
   <ol id="buzzList" class="buzzlist"></ol>
   <p id="buzzEmpty" class="small">まだ誰も押していません</p>
@@ -899,6 +944,22 @@
   </div>
 </section>
 
+<!-- ソロモード（1台で完結。Firebase は使わない） -->
+<section id="scr-solo" class="scr hidden">
+  <div class="hrow"><span id="soloQnum">ソロモード</span><span id="soloScore"></span></div>
+  <div id="soloState" class="statebox"></div>
+  <div id="soloSetup"><div id="soloAudio"></div><button id="btnSoloStart" class="bigbtn host"></button><p id="soloMsg" class="msg"></p></div>
+  <div id="soloTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div></div>
+  <div id="soloSlots" class="slots hidden"></div>
+  <div id="soloOpts" class="typeopts"></div>
+  <div id="soloBuzz" class="buzzwrap hidden"><button id="btnSoloBuzz" class="buzz ready">わかった！</button></div>
+  <div id="soloResult" class="result hidden"></div>
+  <button id="btnSoloNext" class="bigbtn host hidden">次の問題へ</button>
+  <button id="btnSoloEnd" class="bigbtn sub hidden">終わる（結果を見る）</button>
+  <button id="btnSoloAgain" class="bigbtn host hidden">もう一度遊ぶ</button>
+  <button id="btnSoloQuit" class="bigbtn sub">タイトルへもどる</button>
+</section>
+
 <!-- プレイヤー画面 -->
 <section id="scr-player" class="scr hidden">
   <div class="hrow"><span id="plQnum">第1問</span><span id="plRoom">部屋 ----</span></div>
@@ -908,6 +969,7 @@
   <div id="plStatus" class="statebox">待機中…先生の合図を待ってね</div>
   <p id="plArtist" class="gotline hidden" data-fit></p>
   <div id="plTurn" class="hidden"><div class="cd" data-cd><b></b><i></i></div></div>
+  <div id="plType" class="hidden"><div id="plSlots" class="slots"></div><div id="plOpts" class="typeopts"></div></div>
   <div class="buzzwrap"><span id="buzzRing" class="ring" aria-hidden="true"></span><button id="buzzBtn" class="buzz" disabled>早押し！</button></div>
   <div id="plResult" class="result hidden"></div>
   <div id="plFinal" class="hidden">
@@ -933,6 +995,13 @@
                 started・startedAt（最初の「早押し開始」を押したら true と、そのサーバー時刻。以後、それより前からいた参加者はチームを選べない。
                 「全員選び直す」と「チームを解散」で消す）,
                 answerTitle, answerArtist }  ← 答え。正解の確定と同時に載せ、次の問題・早押し開始で消す
+              入力式モードの部屋だけが持つもの（曲名そのものは、問題が終わって answerTitle を載せるまで書かない）：
+                playMode（"type" = 入力式。出題者が判定する部屋では持たない）,
+                quiz（いまの1文字。{ no: 出題ごとの番号, pid, name, i: 何文字目か, cells: 当たった文字と空白だけを入れた配列（まだの文字は ""）,
+                opts: 候補4つ, 不正解になった直後だけ out: true と ng: 選んだ文字（時間切れは ""） }。正解の文字がどれかは入れない）,
+                pick（回答者が書く。{ no, pid, c: 選んだ候補の番号 }）,
+                tries（この問題で不正解になった人。{ playerId: { got: 当たっていた所まで, ng } }）,
+                shown（出題者が「答えを見せて終わる」で終えた問題なら true）
      players/{playerId} : { name, joinedAt }（joinedAt はこの部屋に最初に入った時刻。入り直しやつながり直しでは変えない）
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
      locked/{playerId}  : true（その問題で不正解になった人）
@@ -969,7 +1038,7 @@ const SDK_URLS = [
 const CODE_CHARS = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"; // 紛らわしい I,L,O,0,1 を除外（いろヨミの作法）
 
 const $ = id => document.getElementById(id);
-const SCREENS = ["scr-role", "scr-hostcreate", "scr-join", "scr-host", "scr-player", "scr-screenjoin", "scr-screen", "scr-help"];
+const SCREENS = ["scr-role", "scr-hostcreate", "scr-join", "scr-host", "scr-player", "scr-screenjoin", "scr-screen", "scr-help", "scr-solo"];
 /* ---------- QRコードからの入室（?room=コード） ----------
    入室するか入室画面を離れるまでは、URLにコードを残す（QR読み取りアプリの中の画面から、ブラウザで開き直しても使えるように） */
 let linkCode = null;
@@ -1246,7 +1315,7 @@ function watchSounds(){
   }
   if (was.state === "result") stopShow();
   const forMe = pid => role !== "player" || pid === myPid;
-  if (m.state === "judged" && was.state !== "judged" && forMe(m.winnerId)) { if (m.winPoints === 2) sndCorrect(2, 1); else sndCorrect(3, 1.1); }
+  if (m.state === "judged" && was.state !== "judged" && m.winnerId && forMe(m.winnerId)) { if (m.winPoints === 2) sndCorrect(2, 1); else sndCorrect(3, 1.1); }
   if (sndPrev.artist && sndPrev.artist !== was.artist && forMe(m.artist.pid)) sndCorrect(1, 0);
   // 不正解とアーティストのみ正解は、どちらも locked に入る。正解の知らせ（meta/artist）が後から届くことがあるので、少し待って見分ける
   if (role !== "screen") out.filter(pid => !was.out.includes(pid) && forMe(pid)).forEach(pid =>
@@ -1292,7 +1361,7 @@ async function buildSpotifyAuthUrl(){
   const verifier = spRandomString(64), state = spRandomString(16);
   sessionStorage.setItem(SP_SS_VERIFIER, verifier);
   sessionStorage.setItem(SP_SS_STATE, state);
-  sessionStorage.setItem(SP_SS_RETURN, scMode ? SC_RETURN + (roomCode || $("inScreenCode").value.trim().toUpperCase()) : "1");
+  sessionStorage.setItem(SP_SS_RETURN, scMode ? SC_RETURN + (roomCode || $("inScreenCode").value.trim().toUpperCase()) : soloOn ? "solo" : "1");
   const q = new URLSearchParams({
     client_id: SPOTIFY_CLIENT_ID, response_type: "code", redirect_uri: SPOTIFY_REDIRECT_URI,
     scope: SPOTIFY_SCOPES, state, code_challenge_method: "S256", code_challenge: await spChallenge(verifier)
@@ -1571,7 +1640,7 @@ async function spChoosePlaylist(id, name){
   spTracks = r.tracks; spOrder = []; spPos = -1; spStarted = false; spNextPending = true;
   localStorage.setItem(SP_LS_PLAYLIST, id); localStorage.setItem(SP_LS_PLAYLIST_NAME, name);
   spRenderPlaylist();
-  spShowMsg("「▶ プレイリスト再生開始」を押すと、ランダムな順番で流れます");
+  spShowMsg(soloOn ? "" : "「▶ プレイリスト再生開始」を押すと、ランダムな順番で流れます");
 }
 function spResetPlaylist(){
   spLoadSeq++;
@@ -1984,7 +2053,7 @@ async function flLoadFiles(files){
   if (audioSource === "file") spNextPending = true;
   $("fileList").open = false;
   flRender();
-  flShowMsg(tracks.length + "曲を読み込みました" + (bad ? "（" + bad + "曲は再生できず除外）" : "") + "。「▶ 早押し開始」で流れます");
+  flShowMsg(tracks.length + "曲を読み込みました" + (bad ? "（" + bad + "曲は再生できず除外）" : "") + "。「▶ " + (soloOn ? "スタート" : "早押し開始") + "」で流れます");
 }
 
 /* ---- 再生 ---- */
@@ -2066,14 +2135,16 @@ function flRenderNames(){ // 曲名は答えなので、一覧を開いている
      canResume / resume … 判定の後の自動再開（流せたかを返す）。canResume は「止めたのがこの問題の曲か」（再生に失敗した問題で、前の曲を流さないため） */
 /* 再生中の曲の表示。上部（hostNow）は選んでいる音源の曲、音源欄の中（spNow / fileNow）はそれぞれの曲を、同じ文面と状態で出す。
    曲名は答えなので、既定では隠し、タップで切り替える */
+const nameSecret = () => isType() && !(S.meta.state === "judged" && !spManualAdvanced); // 入力式・ソロ：問題が終わるまで、出題する端末でも曲名を出さない
 function renderNow(){
   const put = (id, track, shown, playing, visible) => {
     const el = $(id);
     el.classList.toggle("hidden", !visible);
     el.classList.toggle("stopped", !playing);
-    el.textContent = !visible ? "" : shown ? (playing ? "♪ " : "⏸ ") + track.name + (track.artist ? " ／ " + track.artist : "")
-      : playing ? "♪ 再生中（タップで曲名を表示）" : "⏸ 停止中（タップで曲名を表示）";
+    el.textContent = !visible ? "" : shown && !nameSecret() ? (playing ? "♪ " : "⏸ ") + track.name + (track.artist ? " ／ " + track.artist : "")
+      : (playing ? "♪ 再生中" : "⏸ 停止中") + (nameSecret() ? "" : "（タップで曲名を表示）");
   };
+  $("btnShowAnswer").disabled = !spAnswerTrack && !qz; // 曲が分かるまでは、見せる答えがない
   const flPlaying = !$("fileAudio").paused;
   put("spNow", spNowTrack, spShowName, spPlaying, !!spNowTrack);
   put("fileNow", flNowTrack, flShowName, flPlaying, !!flNowTrack);
@@ -2190,6 +2261,16 @@ async function spotifyHandleReturn(){
     if (ok) scPlayerStart();
     return;
   }
+  if (wantReturn === "solo") { // ソロモードで連携した：ソロモードに戻る
+    const bad = err ? "⚠ Spotify連携がキャンセルされました。"
+      : !verifier || (savedState && params.get("state") !== savedState) ? "⚠ Spotify連携を確認できませんでした。もう一度お試しください。" : "";
+    soloEnter();
+    const ok = !bad && await spotifyExchange(code, verifier);
+    if (ok) spNeedReauth = false;
+    spotifyRender();
+    if (soloOn) { spShowMsg(bad || (ok ? "🎧 Spotifyと連携しました" : "⚠ Spotify連携に失敗しました。もう一度お試しください。")); if (ok && audioSource === "spotify") spAutoLoad(); }
+    return;
+  }
   if (err) { $("roleMsg").textContent = "Spotify連携がキャンセルされました。"; return; }
   if (!verifier || (savedState && params.get("state") !== savedState)) {
     $("roleMsg").textContent = "Spotify連携を確認できませんでした。もう一度お試しください。";
@@ -2224,7 +2305,10 @@ function currentAnswerer(){
 }
 /* この問題ではもう答えられない人か（不正解、またはアーティストだけ正解してロックされた人） */
 function gotArtist(pid){ const a = S.meta && S.meta.artist; return !!a && a.pid === pid; }
-function isOut(pid){ return !!(S.locked || {})[pid] || gotArtist(pid); }
+function isOut(pid){ return !!(S.locked || {})[pid] || gotArtist(pid) || !!tryOf(pid); }
+const isType = () => !!S.meta && S.meta.playMode === "type"; // 入力式モードの部屋か（ソロモードも同じ）
+function tryOf(pid){ return S.meta && S.meta.tries ? S.meta.tries[pid] : null; } // 入力式で不正解になった記録。locked は通信切れで消えるが、これは残る（入り直しても同じ問題には答え直せない）
+const tryText = pid => { const x = tryOf(pid); return x ? "（不正解：" + x.got + (x.ng ? " ✕" + x.ng : " ⏱時間切れ") + "）" : "（不正解）"; };
 
 /* ---------- 得点 ----------
    meta/scores/{pid} に合計点、meta/scoreNames/{pid} に名前を持つ（退室や通信切れで players から消えても、点数と名前を残すため）。
@@ -2496,6 +2580,7 @@ function syncTurn(){ // ホストだけ：いまの回答者と meta/turn が食
   Promise.resolve().then(() => {
     turnSyncing = false;
     if (role !== "host" || !S.meta || !["buzzes", "locked"].every(k => S.loaded.has(k))) return; // 入り直した直後、早押しが届く前に「回答者なし」と見なさない
+    if (isType()) { syncQuiz(); return; }
     const ans = S.meta.state === "open" ? currentAnswerer() : null, want = ans ? ans.pid : "", have = S.meta.turn ? S.meta.turn.pid : "";
     if (want === have) { turnTried = ""; return; }
     const key = S.meta.qnum + "/" + want;
@@ -2516,12 +2601,12 @@ function turnTick(){
     el.style.setProperty("--p", (left / sec * 100).toFixed(1));
     if (b.textContent !== String(n)) b.textContent = n;
     if ((i.textContent !== "") !== over) i.textContent = over ? "時間切れ" : "";
-    el.classList.toggle("hurry", n <= 5); el.classList.toggle("rush", n <= 3); el.classList.toggle("over", over);
+    el.classList.toggle("hurry", n <= (sec < TURN_SEC ? 3 : 5)); el.classList.toggle("rush", n <= (sec < TURN_SEC ? 2 : 3)); el.classList.toggle("over", over);
   });
   if (!shown) return;
-  const heat = n > 5 ? "" : n > 3 ? "5" : n > 0 ? "3" : "0";
+  const heat = n > (sec < TURN_SEC ? 3 : 5) ? "" : n > 3 ? "5" : n > 0 ? "3" : "0";
   if ((document.body.dataset.heat || "") !== heat) { if (heat) document.body.dataset.heat = heat; else delete document.body.dataset.heat; }
-  const key = S.meta.qnum + "/" + tn.pid;
+  const key = S.meta.qnum + "/" + tn.pid + (S.meta.quiz ? "/" + S.meta.quiz.no : ""); // 入力式では1文字ごとに数え直す
   if (cdKey !== key || n > cdLast + 1) { cdKey = key; cdLast = n; if (n) sndTick(n); return; } // 時間切れの後に開いた画面では鳴らさない
   if (n < cdLast) { cdLast = n; if (n) sndTick(n); else sndTimeUp(); } // 時計の補正で1秒戻っても、同じ秒を2回鳴らさない
 }
@@ -2566,7 +2651,265 @@ function addAnswer(el, meta){
   el.appendChild(s);
 }
 
+/* ================= 入力式モード（曲名を1文字ずつの4択で答える） =================
+   答え合わせはホストの端末の中だけでする。参加者の端末に渡すのは meta/quiz（候補4つと、当たった文字）だけで、曲名は渡さない。
+     ホスト … 回答者が決まったら meta/quiz に1文字目の候補を書き、meta/turn で5秒を数え始める（syncQuiz → qzAsk）
+     回答者 … 選んだ候補の番号を meta/pick に書く（typePick）
+     ホスト … 合っていれば次の文字、最後まで合えば「曲のみ正解」と同じ処理（hostJudge）、違うか時間切れなら不正解（typeFail）
+   ソロモードは同じ出題のしくみを、データベースを使わずに S.meta の中だけで動かす */
+const TYPE_SEC = 5, TYPE_GRACE = 600, TYPE_HOLD = 1500; // 1文字の秒数／締め切り間際の回答が届くのを待つ時間／不正解を見せてから次の人へ移るまで
+let qz = null, qzTimer = 0, qzHold = 0, qzTrack = null; // 出題中の状態（曲名と正解はここだけに持つ）／締め切り／次の人へ移ってよい時刻／最後に出題した曲
+let typeNote = "", typeStarting = false;         // ホストに出すお知らせ／曲を流し始める途中か
+const isSpace = c => /^\s+$/.test(c);
+/* 曲名を、画面で1文字に見える単位に分ける（濁点や絵文字が2つに割れないように） */
+function titleCells(title){
+  const s = String(title || "").normalize("NFC").trim();
+  return window.Intl && Intl.Segmenter ? [...new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(s)].map(x => x.segment) : Array.from(s);
+}
+/* 出題に使う短い曲名。「 - 」より後ろと、末尾の括弧書き（（）・()・【】。続いていればくり返し）を省く。何も残らなければ元の曲名を使う。答えの表示には使わない */
+function shortTitle(title){
+  const full = String(title || "").trim(), kinds = [["(（", ")）"], ["【", "】"]];
+  let s = full.split(/\s-\s/)[0].trim();
+  for (;;) {
+    const kind = kinds.find(k => s && k[1].includes(s.slice(-1)));
+    if (!kind) break;
+    let i = s.length, depth = 0;                 // 括弧の中に括弧があっても、対になる始まりまでさかのぼる
+    do { i--; if (kind[1].includes(s[i])) depth++; else if (kind[0].includes(s[i])) depth--; } while (depth && i > 0);
+    if (depth) break;                            // 始まりの括弧がない
+    s = s.slice(0, i).trim();
+  }
+  return s || full;
+}
+/* 見た目では区別できない文字（全角と半角、大文字と小文字、ツとッ、ヘとへ など）は、同じ候補の中に並べない */
+const LOOK_FROM = "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶへべぺりl1|0ー一―—–‐−二口力夕工卜八才千三〜’‘”“", LOOK_TO = "あいうえおつやゆよわアイウエオツヤユヨワカケヘベペリiiio-------ニロカタエトハオチミ~''\"\"";
+const lookKey = c => Array.from(c.normalize("NFKC").toLowerCase().normalize("NFC")).map(x => { const i = LOOK_FROM.indexOf(x); return i < 0 ? x : LOOK_TO[i]; }).join("");
+const charKind = c => /^[\u3041-\u309f]/.test(c) ? "h" : /^[\u30a0-\u30ff\uff66-\uff9f]/.test(c) ? "k" : /^[\u3005\u3400-\u9fff\uf900-\ufaff]/.test(c) ? "j" : /^[a-z]/i.test(c.normalize("NFKC")) ? "a" : /^\d/.test(c.normalize("NFKC")) ? "n" : "s";
+const BASIC_CHARS = Array.from("あいうえおかきくけこさしすせそたちつてとなにぬねのはひふへほまみむめもやゆよらりるれろわをんアイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789");
+/* 候補4つ：正しい文字と、ほかの曲名に使われている文字3つ。同じ種類（漢字・ひらがな…）を先に選び、足りなければほかの種類、それでも足りなければ基本の文字から補う */
+function makeOptions(right, pool){
+  const used = new Set([lookKey(right)]), out = [right], kind = charKind(right), same = c => charKind(c) === kind;
+  const take = list => shuffled(list).forEach(c => { const k = lookKey(c); if (out.length < 4 && !used.has(k)) { used.add(k); out.push(c); } });
+  [pool.filter(same), pool.filter(c => !same(c)), BASIC_CHARS.filter(same), BASIC_CHARS].forEach(take);
+  return shuffled(out);
+}
+function qzNew(pid, name, track){
+  const pool = new Set(), title = shortTitle(track.name), cells = titleCells(title);
+  (flTracks.includes(track) ? flTracks : spTracks).forEach(x => { const other = shortTitle(x.name); if (other !== title) titleCells(other).forEach(c => { if (!isSpace(c)) pool.add(c); }); });
+  clearTimeout(qzTimer);
+  qzTrack = track;
+  qz = { q: S.meta.qnum, pid, name, track, cells, pool: [...pool], i: cells.findIndex(c => !isSpace(c)), no: "", opts: [], open: false };
+}
+const qzView = () => ({ no: qz.no, pid: qz.pid, name: qz.name, i: qz.i, cells: qz.cells.map((c, k) => isSpace(c) ? " " : k < qz.i ? c : "") });
+function qzStop(){ clearTimeout(qzTimer); qz = null; }
+function qzAsk(){ // いまの文字の候補を出し、5秒を数え始める
+  qz.opts = makeOptions(qz.cells[qz.i], qz.pool); qz.no = genId("q"); qz.open = true;
+  const no = qz.no, quiz = { ...qzView(), opts: qz.opts }, arm = ms => { if (qz && qz.no === no && qz.open) { clearTimeout(qzTimer); qzTimer = setTimeout(() => qzAnswer(no, -1), ms); } };
+  if (soloOn) { S.meta.quiz = quiz; S.meta.turn = { pid: qz.pid, at: Date.now() + clockOffset, sec: TYPE_SEC }; soloRender(); arm(TYPE_SEC * 1000); return; }
+  roomRef().child("meta").update({ quiz, turn: { pid: qz.pid, at: TS(), sec: TYPE_SEC }, pick: null }).then(() => arm(TYPE_SEC * 1000 + TYPE_GRACE)).catch(() => {});
+}
+function qzAnswer(no, c){ // c：選んだ候補の番号。-1 は時間切れ
+  if (!qz || !qz.open || qz.no !== no) return;
+  qz.open = false; clearTimeout(qzTimer);
+  if (qz.opts[c] !== qz.cells[qz.i]) { (soloOn ? soloFail : typeFail)(qz.opts[c] || ""); return; }
+  do qz.i++; while (qz.i < qz.cells.length && isSpace(qz.cells[qz.i]));
+  if (qz.i < qz.cells.length) qzAsk();
+  else if (soloOn) soloWin();
+  else hostJudge(qz.pid, "title", qz.track);
+}
+const typeClear = () => isType() ? { "meta/quiz": null, "meta/pick": null, "meta/tries": null, "meta/shown": null } : {}; // 問題が変わるときに消すもの
+const nobodyWaits = q => () => isType() && S.meta.state === "open" && S.meta.qnum === q && !currentAnswerer();
+function allOut(){ const pids = Object.keys(S.players || {}); return !!S.meta.tries && pids.length > 0 && pids.every(isOut); } // 部屋にいる全員が不正解か
+/* ホストだけ。部屋の変化のたびに、いまの回答者と出題の状態を合わせる（退室や通信切れで回答者が替わったときも、ここで次の人へ移る） */
+function syncQuiz(){
+  const m = S.meta, ans = m.state === "open" ? currentAnswerer() : null;
+  if (m.state !== "open") { if (qz) qzStop(); return; }
+  if (qz && ans && qz.pid === ans.pid && qz.q === m.qnum) { if (m.pick && m.pick.pid === qz.pid) qzAnswer(m.pick.no, m.pick.c); return; }
+  if (qz) qzStop();
+  const again = ms => { clearTimeout(qzTimer); qzTimer = setTimeout(syncTurn, ms); }, wait = qzHold - Date.now();
+  if (wait > 0) { again(wait + 10); return; }
+  if (ans && spAnswerTrack) { qzNew(ans.pid, ans.name, spAnswerTrack); qzAsk(); return; }
+  if (m.quiz || m.turn) roomRef().child("meta").update({ quiz: null, turn: null, pick: null }).catch(() => {});
+  if (ans) { again(300); return; }               // 曲がまだ流れ始めていない。流れたら出題する
+  if (allOut()) { typeMiss(qzTrack, false); return; }
+  if (autoStop) resumeAfterJudge(nobodyWaits(m.qnum), 0); // 回答者がいなくなり、待っている人もいない：曲の続きを流す
+}
+function typeFail(ng){
+  const { pid, q } = qz, got = qz.cells.slice(0, qz.i).join(""), quiz = { ...qzView(), out: true, ng };
+  qz = null; qzHold = Date.now() + TYPE_HOLD;
+  roomRef().update({ ["locked/" + pid]: true, ["meta/tries/" + pid]: { got, ng }, "meta/quiz": quiz, "meta/turn": null, "meta/pick": null }).catch(() => {});
+  const nobody = nobodyWaits(q);
+  if (nobody() && !allOut()) try { resumeAfterJudge(nobody, 650); } catch (e) {}
+}
+function typeMiss(track, shown){ // 正解者なし：答えを出して、この問題を終わりにする。曲は止めたままにする
+  const q = S.meta.qnum;
+  if (judgedQnum === q) return;
+  judgedQnum = q; clearAutoStop(); spNextPending = true;
+  roomRef().child("meta").update({ state: "judged", winnerId: null, winnerName: null, winPoints: null, turn: null, quiz: null, pick: null, ...(shown ? { shown: true } : {}),
+    ...(track ? { answerTitle: track.name, answerArtist: track.artist } : {}) }).catch(() => { judgedQnum = null; });
+}
+const missText = () => S.meta.shown ? "😢 正解者なし" : "😢 全員不正解でした";
+function hostShowAnswer(){ // 「答えを見せて終わる」：だれも押していなくても、回答の途中でも、この問題を終わりにする
+  if (role !== "host" || soloOn || !isType() || S.meta.state !== "open" || judgedQnum === S.meta.qnum) return;
+  const track = qz ? qz.track : spAnswerTrack;
+  if (!track) return;
+  qzStop(); hostTouched(false);                  // 出題と、自動再開の待ちを取り消す
+  if (audio().playing()) audio().pause(false);
+  typeMiss(track, true);
+}
+/* 「早押し開始」で流そうとした曲が流れなかったら、答えがなく出題できないので待機に戻す */
+function typeWatchPlay(played){
+  const q = S.meta.qnum;
+  typeStarting = true;
+  Promise.resolve(played).catch(() => false).then(ok => {
+    typeStarting = false;
+    if (role !== "host" || soloOn || !isType() || S.meta.state !== "open" || S.meta.qnum !== q) return;
+    if (ok || spAnswerTrack || audio().playing()) { hostRender(); fitAll(); return; }
+    typeNote = "⚠ 曲を流せなかったので、待機に戻しました。曲の欄のお知らせを確かめて、もう一度「早押し開始」を押してください。";
+    roomRef().update({ ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "waiting", "meta/turn": null, ...typeClear() }).catch(() => {});
+  });
+}
+/* 回答者の端末：候補を選ぶ */
+const typeLeft = () => S.meta && S.meta.turn ? S.meta.turn.at + TYPE_SEC * 1000 - Date.now() - clockOffset : 0;
+let optsAt = 0;                                  // いまの候補を出した時刻
+function typePick(c){
+  const x = S.meta && S.meta.quiz;
+  if (!x || !x.opts || x.out || x.pid !== (soloOn ? "solo" : myPid) || typeLeft() <= 0 || Date.now() - optsAt < 250) return; // 二度押しの2回目が、入れ替わりに出た次の文字の候補に当たらないように
+  if (soloOn) { qzAnswer(x.no, c); return; }
+  const el = $("plOpts");
+  if (el.dataset.sent === x.no) return;
+  el.dataset.sent = x.no;
+  [...el.children].forEach((b, i) => { b.disabled = true; b.classList.toggle("chosen", i === c); });
+  if (navigator.vibrate) navigator.vibrate(30);
+  roomRef().child("meta").update({ pick: { no: x.no, pid: myPid, c } }).catch(() => { delete el.dataset.sent; [...el.children].forEach(b => { b.disabled = false; }); });
+}
+function renderOpts(id, x){ // x が null なら消す。同じ出題の間は作り直さない（押している途中で消えないように）
+  const el = $(id), no = x && x.opts && !x.out ? x.no : "";
+  if ((el.dataset.no || "") === no) return;
+  el.dataset.no = no; optsAt = Date.now();
+  el.innerHTML = no ? x.opts.map((c, i) => "<button type=\"button\" data-c=\"" + i + "\">" + esc(c) + "</button>").join("") : "";
+}
+function renderSlots(id, x){ // 曲名のマス。当たった文字だけを出し、まだの文字は伏せる
+  const el = $(id), cells = x ? Array.from(x.cells || []) : [], n = cells.length;
+  el.classList.toggle("hidden", !x);
+  el.dataset.size = n <= 8 ? "l" : n <= 16 ? "m" : n <= 36 ? "s" : "x";
+  el.innerHTML = cells.map((c, i) => isSpace(c || "x") ? "<span class=\"sp\"></span>" : i < x.i ? "<span class=\"ok\">" + esc(c) + "</span>"
+    : i === x.i && x.out ? "<span class=\"bad\">" + (esc(x.ng) || "⏱") + "</span>" : "<span" + (i === x.i ? " class=\"now\"" : "") + ">？</span>").join("");
+}
+/* 出題する端末の画面が自動で消えると答え合わせが止まるので、入力式とソロの間は消えないようにする（使えないブラウザでは何もしない） */
+let wake = null, wakeWant = false, wakeBusy = false;
+async function keepAwake(on){
+  wakeWant = on;
+  if (!on) { if (wake) wake.release().catch(() => {}); wake = null; return; }
+  if (wake || wakeBusy || !navigator.wakeLock || document.hidden) return;
+  wakeBusy = true;
+  try {
+    const w = await navigator.wakeLock.request("screen");
+    if (!wakeWant) w.release().catch(() => {});
+    else { wake = w; w.addEventListener("release", () => { if (wake === w) wake = null; }); }
+  } catch (e) {}
+  wakeBusy = false;
+}
+document.addEventListener("visibilitychange", () => { if (!document.hidden && wakeWant) keepAwake(true); });
+
+/* ================= ソロモード =================
+   出題と回答を1台でする。部屋もデータベースも使わず、S.meta に部屋と同じ形の状態を持たせて、再生・自動再開・カウントの仕組みをそのまま使う */
+let soloOn = false, solo = { pt: 0, ok: 0, n: 0 };
+const soloMeta = (state, qnum) => ({ state, qnum, playMode: "type" });
+const soloLeft = () => audioSource === "file" ? flOrder.length - flPos - 1 : spOrder.length - spPos - 1; // まだ流していない曲の数
+function soloEnter(){
+  soloOn = true; role = "host"; roomCode = null; myPid = null;
+  S = { meta: soloMeta("waiting", 1), players: {}, buzzes: {}, locked: {}, loaded: new Set() };
+  solo = { pt: 0, ok: 0, n: 0 };
+  spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true; spManualAdvanced = false;
+  hostTouched(false); qzStop();
+  $("soloAudio").appendChild(document.querySelector(".h-audio")); // 曲の用意の欄は、ホスト画面と同じものを借りる
+  $("soloMsg").textContent = "";
+  show("scr-solo"); soloRender(); renderNow(); keepAwake(true);
+  if (audioSource === "spotify") spAutoLoad();
+}
+function soloHalt(){ // 出題と曲を止める
+  qzStop(); hostTouched(false); spPlaySeq++; flPlaySeq++;
+  if (audio().started() || audio().playing()) audio().stop();
+  spNextPending = true;
+}
+function soloQuit(){
+  soloHalt(); keepAwake(false);
+  soloOn = false; role = null; S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() };
+  document.querySelector("#scr-host .h-players").before(document.querySelector(".h-audio"));
+  show("scr-role");
+}
+function soloEnd(){ S.meta = soloMeta("result", S.meta.qnum); S.buzzes = {}; soloHalt(); soloRender(); }
+function soloStart(){
+  if (!audio().ready()) { $("soloMsg").textContent = "⚠ 先に、上の欄で" + (audioSource === "file" ? "音楽ファイル" : "Spotifyのプレイリスト") + "を選んでください。"; return; }
+  if (!solo.n) solo = { pt: 0, ok: 0, n: 0 };
+  soloAsk(S.meta.qnum);
+}
+function soloAsk(qnum){ // 次の曲を流す。ボタンを押した処理の中で再生まで進める
+  const my = S.meta = soloMeta("open", qnum);
+  S.buzzes = {}; my.loading = true;
+  clearAutoStop(); autoResumeSeq++;
+  $("soloMsg").textContent = "";
+  audio().prime();
+  const played = audio().playNext(!solo.n, true); // 最初の1曲だけシャッフルし直す
+  soloRender();
+  Promise.resolve(played).catch(() => false).then(ok => {
+    if (!soloOn || S.meta !== my) return;
+    my.loading = false;
+    if (!ok || !spAnswerTrack) { my.state = "waiting"; $("soloMsg").textContent = "⚠ 曲を流せませんでした。上の欄のお知らせを確かめて、もう一度押してください。"; }
+    soloRender();
+  });
+}
+function soloBuzz(){
+  if (!soloOn || S.meta.state !== "open" || S.meta.loading || qz || !spAnswerTrack) return;
+  autoPause(false); sndBuzz();
+  S.buzzes = { solo: { name: "あなた", at: 1 } };
+  qzNew("solo", "あなた", spAnswerTrack); qzAsk();
+}
+function soloDone(won, ng){
+  const my = S.meta;
+  solo.n++;
+  Object.assign(my, { state: "judged", won, turn: null, quiz: { ...qzView(), out: !won, ng } });
+  qzStop();
+  soloRender(); renderNow(); turnTick();
+}
+function soloWin(){
+  const my = S.meta;
+  solo.pt += POINTS.title; solo.ok++;
+  soloDone(true, ""); sndCorrect(2, 1);
+  try { resumeAfterJudge(() => soloOn && S.meta === my && my.state === "judged", 1900); } catch (e) {}
+}
+function soloFail(ng){ soloDone(false, ng); clearAutoStop(); sndWrong(); }
+function soloNext(){ if (S.meta.state !== "judged") return; if (soloLeft() > 0) soloAsk(S.meta.qnum + 1); else soloEnd(); }
+function soloAgain(){ S.meta = soloMeta("waiting", 1); solo = { pt: 0, ok: 0, n: 0 }; soloRender(); }
+function soloRender(){
+  const m = S.meta, st = m.state, x = m.quiz, judged = st === "judged", res = $("soloResult"), vis = (id, on) => $(id).classList.toggle("hidden", !on);
+  $("soloQnum").textContent = st === "result" ? "結果" : st === "waiting" && !solo.n ? "ソロモード" : "第" + m.qnum + "問";
+  $("soloScore").innerHTML = st === "result" || (st === "waiting" && !solo.n) ? "" : "得点 <b>" + solo.pt + "</b>点";
+  vis("soloSetup", st === "waiting"); $("btnSoloStart").textContent = solo.n ? "▶ 続きから" : "▶ スタート";
+  vis("soloTurn", st === "open" && !!x); vis("soloBuzz", st === "open" && !x); $("btnSoloBuzz").disabled = !!m.loading;
+  renderSlots("soloSlots", x && !(judged && m.won) ? x : null); renderOpts("soloOpts", st === "open" ? x : null);
+  vis("btnSoloNext", judged && soloLeft() > 0); vis("btnSoloEnd", st === "open" || judged || (st === "waiting" && solo.n > 0));
+  vis("btnSoloAgain", st === "result"); vis("btnSoloQuit", st === "waiting" || st === "result");
+  res.className = "result" + (judged && !m.won ? " lose" : ""); vis("soloResult", judged || st === "result"); res.textContent = "";
+  if (judged) {
+    res.textContent = m.won ? "🎉 せいかい！" : x.ng ? "❌ 不正解" : "⏱ 時間切れ";
+    addPoints(res, { winPoints: m.won ? POINTS.title : 0 }); addAnswer(res, { answerTitle: qzTrack.name, answerArtist: qzTrack.artist });
+  }
+  if (st === "result") res.innerHTML = "🏆 " + solo.pt + "点<span class=\"pts\">" + solo.n + "問中 " + solo.ok + "問 正解</span>";
+  $("soloState").className = "statebox" + (st === "open" && !x ? " open" : "");
+  $("soloState").textContent = st === "waiting" ? (solo.n ? "曲を流せませんでした" : "曲を用意して、スタートを押してね")
+    : st === "result" ? "おつかれさまでした！" : judged ? (soloLeft() > 0 ? "あと" + soloLeft() + "曲" : "全部の曲が終わりました")
+    : m.loading ? "曲を準備しています…" : x ? "曲名を1文字ずつ選んでね" : "♪ 曲が流れています。わかったら押してね";
+  fitAll();
+}
+
 /* ================= ホスト ================= */
+let newMode = "judge";                           // これから作る部屋の、答え合わせのしかた
+function setNewMode(mode){
+  newMode = mode;
+  $("btnModeJudge").setAttribute("aria-pressed", String(mode === "judge")); $("btnModeType").setAttribute("aria-pressed", String(mode === "type"));
+  $("modeText").textContent = mode === "type" ? "早押しした人が、自分の端末で曲名を1文字ずつ選びます。答え合わせはアプリがします。" : "早押しした人が声で答え、出題者が正解か不正解かを決めます。";
+}
 async function createRoom(){
   $("hostCreateMsg").textContent = "";
   $("btnCreateRoom").disabled = true;
@@ -2586,7 +2929,7 @@ async function createRoom(){
     }
     roomCode = code; role = "host";
     stage = "write";
-    await db.ref(RTDB_BASE + code + "/meta").set({ state: "waiting", qnum: 1, hostId: myPid, createdAt: TS() });
+    await db.ref(RTDB_BASE + code + "/meta").set({ state: "waiting", qnum: 1, hostId: myPid, createdAt: TS(), ...(newMode === "type" ? { playMode: "type" } : {}) });
     stage = "storage";
     localStorage.setItem("introdon_hostroom", code);
     $("hostCreateMsg").textContent = "";
@@ -2601,7 +2944,7 @@ function enterHost(){
   renderQr($("hostQr"), roomCode);
   prevBuzzPids = new Set();
   spAutoDone = false; spPrevBuzzCount = null; judgedQnum = null; spNextPending = true;
-  hostTouched(false); teamWant = null; teamSeen = null;
+  hostTouched(false); teamWant = null; teamSeen = null; qzStop(); qzHold = 0; qzTrack = null; typeNote = "";
   attachRoom();
   if (audioSource === "spotify") spAutoLoad();
 }
@@ -2617,21 +2960,29 @@ function hostRender(){
   else { st.textContent = "待機中（「早押し開始」で曲と受付が始まります）"; st.className = "statebox"; }
   $("btnStart").disabled = meta.state !== "waiting";
   const res = $("hostResult");
-  if (meta.state === "judged" && meta.winnerName) {
-    res.textContent = "🎉 " + meta.winnerName + " さん正解！";
+  if (meta.state === "judged" && (meta.winnerName || isType())) {
+    res.textContent = meta.winnerName ? "🎉 " + meta.winnerName + " さん正解！" : missText();
     addPoints(res, meta); addAnswer(res, meta);
     res.classList.remove("hidden");
   } else { res.textContent = ""; res.classList.add("hidden"); }
+  if (isType()) {
+    const lost = meta.state === "open" && !spAnswerTrack && !typeStarting && !audio().playing(); // ページを読み込み直すと、流していた曲が分からなくなる
+    $("hostMode").textContent = lost ? "⚠ この問題は曲が分からなくなったため、続けられません。「次の問題へ」を押してください。" : typeNote || "⌨ 入力式：答え合わせはアプリがします";
+    renderNow();
+  }
+  $("btnShowAnswer").classList.toggle("hidden", !isType() || meta.state !== "open");
+  $("hostMode").className = !isType() ? "hidden" : $("hostMode").textContent.startsWith("⚠") ? "msg" : "small";
+  renderSlots("hostSlots", isType() && meta.state === "open" ? meta.quiz : null);
   // 早押しランキング
   const ans = currentAnswerer();
   $("buzzList").innerHTML = buzzes.map((b, i) => {
-    const got = gotArtist(b.pid), isLocked = !!locked[b.pid] && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open";
+    const got = gotArtist(b.pid), isLocked = isOut(b.pid) && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open";
     const jb = (k, label, pt) => "<button class=\"jbtn " + k + "\" data-judge=\"" + k + "\" data-pid=\"" + b.pid + "\">" + label + "<small>" + pt + "点</small></button>";
     return "<li class=\"" + (i === 0 && !isLocked && !got ? "first" : "") + (isLocked ? " locked" : "") + (got ? " got" : "") + "\">" +
       "<span class=\"rank\">" + (i + 1) + "位</span>" +
-      "<span class=\"bname\">" + esc(b.name) + (isLocked ? "（不正解）" : got ? "（アーティスト正解 ＋1点）" : "") + (isTurn ? " <span class=\"turn\">🎤 回答中</span>" : "") + "</span>" +
+      "<span class=\"bname\">" + esc(b.name) + (isLocked ? (isType() ? "<span class=\"tag\">" + esc(tryText(b.pid)) + "</span>" : "（不正解）") : got ? "（アーティスト正解 ＋1点）" : "") + (isTurn ? " <span class=\"turn\">🎤 回答中</span>" : "") + "</span>" +
       scoreTag(b.pid) +
-      (isTurn ? CD_HTML + (meta.artist
+      (isTurn && isType() ? (meta.turn ? CD_HTML : "") : isTurn ? CD_HTML + (meta.artist
         ? "<div class=\"judge two\">" + jb("title", "曲のみ正解", 2) + jb("ng", "不正解", 0) + "</div>"
         : "<div class=\"judge\">" + jb("ok", "大正解", 3) + jb("title", "曲のみ正解", 2) + jb("artist", "アーティストのみ正解", 1) + jb("ng", "不正解", 0) + "</div>") : "") +
       "</li>";
@@ -2661,6 +3012,8 @@ function hostRender(){
   }
 }
 async function hostStart(){
+  typeNote = "";
+  if (isType() && spNextPending && !audio().ready()) { typeNote = "⚠ 入力式では、先に曲の用意が必要です。" + (audioSource === "file" ? "音楽ファイル" : "Spotifyのプレイリスト") + "を選んでください。"; hostRender(); return; }
   spAutoDone = false; // この問題ではまだ自動停止していない
   clearAutoStop(); autoResumeSeq++; // 前の問題の自動再開が残っていても、もう流さない
   const playNext = spNextPending && audio().ready();
@@ -2669,8 +3022,9 @@ async function hostStart(){
   try {
     const opening = roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", ...(gameStarted() ? {} : { "meta/started": true, "meta/startedAt": TS() }), "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null });
-    if (playNext) audio().playNext(false, true); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, ...typeClear() });
+    const played = !playNext || audio().playNext(false, true); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く（入力式だけは、流せなければ待機に戻す）
+    if (isType()) typeWatchPlay(played);
     await opening;
   } catch (e) {}
 }
@@ -2679,13 +3033,13 @@ async function hostNext(){
   clearAutoStop(); // 正解の後に流し始めた曲は、そのまま流しておく
   if (!audio().started()) manualPaused = false; // アプリの外で流している曲の状態は分からないので、問題ごとに忘れる
   if (audio().started() && !spManualAdvanced) spNextPending = true; // この問題で曲を流していたら、正解がなくても次の曲を待機させる（判定後に手動で次を流した場合は除く）
-  spManualAdvanced = false;
+  spManualAdvanced = false; typeNote = "";
   try {
     const q = (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1;
     await roomRef().update({
       ...clearPaths(S, ["buzzes", "locked"]),
       "meta/state": "waiting", "meta/qnum": q, "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, ...typeClear()
     });
   } catch (e) {}
 }
@@ -2698,7 +3052,7 @@ async function hostFinal(){
   hostTouched(false); spPlaySeq++;               // 流し始める途中や、自動再開の待ちも取り消す
   spNextPending = false;
   $("hostFinalMsg").textContent = "";
-  const writing = roomRef().child("meta").update({ state: "result", reveal: 0, roll: null, turn: null });
+  const writing = roomRef().child("meta").update({ state: "result", reveal: 0, roll: null, turn: null, ...(isType() ? { quiz: null, pick: null } : {}) });
   if (audio().canPause()) Promise.resolve(audio().pause(false)).then(ok => { // アプリの外で流している曲も止める
     if (ok) return;
     if (was) { if (atResult()) $("hostFinalMsg").textContent = "⚠ 曲を止められませんでした。「ゲームに戻る」を押してから、一時停止してください。"; }
@@ -2722,18 +3076,18 @@ async function hostFinalBack(){ // 得点はそのままで、待機中に戻す
   if (!atResult()) return;
   spAutoDone = false; clearAutoStop(); spManualAdvanced = false; spNextPending = true;
   judgedQnum = null;                             // 判定できるように戻す
-  const adv = S.meta.winnerId ? // 正解者が残っている＝判定後から入った（ホストが再読み込みしても分かる）
+  const adv = S.meta.winnerId || S.meta.answerTitle ? // 正解者か答えが残っている＝判定後から入った（ホストが再読み込みしても分かる）
     { "meta/qnum": (S.meta && S.meta.qnum ? S.meta.qnum : 1) + 1 } : {};
   try {
     await roomRef().update({
       ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "waiting", "meta/winnerId": null, "meta/winnerName": null,
-      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, "meta/reveal": null, "meta/roll": null, ...adv });
+      "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null, "meta/reveal": null, "meta/roll": null, ...typeClear(), ...adv });
   } catch (e) {}
 }
 let judgedQnum = null; // 正解を処理して終わりにした問題番号（部屋に入るたびに enterHost で消す）
 /* 判定。kind は "ok"（大正解 3点）／"title"（曲のみ正解 2点）／"artist"（アーティストのみ正解 1点）／"ng"（不正解）。
    ok と title はその問題を終わりにする。artist と ng はその人をロックして、次の順位の人へ移る（いなければ曲の続きを流す） */
-async function hostJudge(pid, kind){
+async function hostJudge(pid, kind, track = spAnswerTrack){ // track：答えの曲。入力式では、その人に出題した曲
   const b = (S.buzzes || {})[pid], ans = currentAnswerer(), meta = S.meta;
   if (!b || !meta || meta.state !== "open" || !ans || ans.pid !== pid) return;
   if (meta.artist && (kind === "ok" || kind === "artist")) return; // アーティストの点はもう入っている
@@ -2745,8 +3099,8 @@ async function hostJudge(pid, kind){
   const gain = POINTS[kind] ? { ["scores/" + pid]: firebase.database.ServerValue.increment(POINTS[kind]), ["scoreNames/" + pid]: b.name } : {};
   try {
     if (done) {
-      const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name, winPoints: POINTS[kind], turn: null, ...gain,
-        ...(spAnswerTrack ? { answerTitle: spAnswerTrack.name, answerArtist: spAnswerTrack.artist } : {}) });
+      const writing = roomRef().child("meta").update({ state: "judged", winnerId: pid, winnerName: b.name, winPoints: POINTS[kind], turn: null, ...gain, ...(isType() ? { quiz: null, pick: null } : {}),
+        ...(track ? { answerTitle: track.name, answerArtist: track.artist } : {}) });
       try { resumeAfterJudge(() => !!S.meta && S.meta.state !== "open", kind === "ok" ? 2400 : 1900); } catch (e) {} // ファンファーレ（大正解は約2.3秒・曲のみは約1.8秒）が終わってから流す。流せなくても判定はそのまま進める
       await writing;
       spNextPending = true; // 次の曲を待機させる（流すのは次の「早押し開始」）
@@ -2767,12 +3121,13 @@ async function hostKick(pid){
     await roomRef().child("players/" + pid).remove();
     await roomRef().child("buzzes/" + pid).remove();
     await roomRef().child("locked/" + pid).remove();
-    await roomRef().child("meta").update({ ["scores/" + pid]: null, ["scoreNames/" + pid]: null, ["teams/" + pid]: null });
+    await roomRef().child("meta").update({ ["scores/" + pid]: null, ["scoreNames/" + pid]: null, ["teams/" + pid]: null, ...(tryOf(pid) ? { ["tries/" + pid]: null } : {}) });
   } catch (e) {}
 }
 async function hostCloseRoom(){
   try { await roomRef().update({ ...clearPaths(S, ["players", "buzzes", "locked"]), meta: null }); } catch (e) {}
   localStorage.removeItem("introdon_hostroom");
+  qzStop(); keepAwake(false);
   if (audio().started()) audio().stop(); // 操作ボタンのない画面で曲が鳴り続けないように
   unlistenAll(); roomCode = null; role = null; show("scr-role");
   renderQr($("hostQr"), null);
@@ -2871,7 +3226,9 @@ function doBuzz(){
 }
 function playerRender(){
   const meta = S.meta;
-  const fin = atResult();
+  const fin = atResult(), typing = isType() && meta.state === "open" && meta.quiz && meta.quiz.pid === myPid ? meta.quiz : null;
+  $("plType").classList.toggle("hidden", !typing); renderSlots("plSlots", typing); renderOpts("plOpts", typing);
+  $("scr-player").classList.toggle("typing", !!typing && !typing.out);
   $("scr-player").classList.toggle("final", fin); $("plFinal").classList.toggle("hidden", !fin);
   if (!meta) { ["plTurn", "plArtist"].forEach(id => $(id).classList.add("hidden")); $("plStatus").textContent = "部屋が閉じられました"; $("buzzBtn").disabled = true; return; }
   const me = (S.players || {})[myPid];
@@ -2883,7 +3240,7 @@ function playerRender(){
   const st = $("plStatus"), btn = $("buzzBtn"), res = $("plResult"), turn = currentAnswerer();
   $("plPoint").textContent = scoreOf(myPid);
   renderScores("plScores"); renderArtist("plArtist"); renderMyTeam();
-  $("plTurn").classList.toggle("hidden", !(meta.state === "open" && turn && turn.pid === myPid));
+  $("plTurn").classList.toggle("hidden", !(meta.state === "open" && turn && turn.pid === myPid && (!isType() || meta.turn)));
   btn.classList.remove("ready");
   if (fin) {
     btn.disabled = true;
@@ -2906,7 +3263,7 @@ function playerRender(){
     btn.disabled = true;
     const win = meta.winnerId === myPid;
     st.textContent = "判定ずみ"; st.className = "statebox";
-    res.textContent = win ? "🎉 せいかい！おめでとう！" : "🎉 " + (meta.winnerName || "") + " さんの正解でした";
+    res.textContent = win ? "🎉 せいかい！おめでとう！" : meta.winnerId || !isType() ? "🎉 " + (meta.winnerName || "") + " さんの正解でした" : missText();
     addPoints(res, meta); addAnswer(res, meta);
     res.className = "result" + (win ? "" : " lose");
     res.classList.remove("hidden");
@@ -2917,7 +3274,7 @@ function playerRender(){
     st.textContent = "🎵 アーティスト正解！1点が入りました。曲名はほかの人が答えます";
     st.className = "statebox"; btn.disabled = true; return;
   }
-  if (locked[myPid]) {
+  if (isOut(myPid)) {
     st.textContent = "❌ この問題は不正解でした。次の問題を待ってね";
     st.className = "statebox"; btn.disabled = true; return;
   }
@@ -2929,9 +3286,9 @@ function playerRender(){
   if (myBuzzIdx >= 0) {
     btn.disabled = true;
     const ans = currentAnswerer();
-    st.textContent = ans && ans.pid === myPid
-      ? "🎤 " + (myBuzzIdx + 1) + "位で押しました。あなたの番！答えてね"
-      : "✋ " + (myBuzzIdx + 1) + "位で押しました。判定を待ってね";
+    st.textContent = typing && !typing.out ? "🎤 あなたの番！1文字ずつ選んでね" : ans && ans.pid === myPid
+      ? "🎤 " + (myBuzzIdx + 1) + "位で押しました。あなたの番！" + (isType() ? "まもなく始まります" : "答えてね")
+      : "✋ " + (myBuzzIdx + 1) + "位で押しました。" + (isType() ? "順番" : "判定") + "を待ってね";
   } else {
     st.textContent = "🔔 早押し受付中！わかったら押してね";
     btn.disabled = false; btn.classList.add("ready");
@@ -2972,23 +3329,25 @@ function screenRender(){
   $("scFinal").classList.toggle("hidden", !atResult()); renderChamp("scFinal", "scPodium");
   // 答えは正解が確定してからだけ出す。それ以外では文字ごと消す
   const title = judged && meta.answerTitle ? meta.answerTitle : "";
-  $("scWinner").textContent = judged ? "🎉 " + (meta.winnerName || "") + " さん正解！" : "";
+  $("scWinner").textContent = !judged ? "" : isType() && !meta.winnerId ? missText() : "🎉 " + (meta.winnerName || "") + " さん正解！";
   $("scTitle").textContent = title ? "♪ " + title : "";
   $("scArtist").textContent = title && meta.answerArtist ? meta.answerArtist : "";
   $("scPoints").textContent = judged ? pointsText(meta) : "";
-  $("scResult").classList.toggle("hidden", !judged);
+  $("scResult").classList.toggle("hidden", !judged); $("scResult").classList.toggle("miss", judged && !meta.winnerId);
   const ans = currentAnswerer(), answering = !!meta && meta.state === "open" && !!ans;
-  $("scTurn").classList.toggle("hidden", !answering);
-  $("scTurnName").textContent = answering ? ans.name : "";
+  const quiz = isType() && meta.state === "open" ? meta.quiz : null, out = !!quiz && !!quiz.out;
+  $("scTurn").classList.toggle("hidden", !answering && !out); $("scTurn").classList.toggle("out", out);
+  $("scTurnLabel").textContent = out ? (quiz.ng ? "❌ 不正解" : "⏱ 時間切れ") : "🎤 回答中";
+  $("scTurnName").textContent = out ? quiz.name : answering ? ans.name : ""; renderSlots("scSlots", quiz);
   renderArtist("scArtistGot");
   const all = finalStep() === REVEAL_ALL;
   $("scTop").classList.toggle("tlist", teamsOn());
   if (teamsOn()) renderTeams("scTop", all); else { $("scTop").classList.remove("hidden"); renderScores("scTop", 10); }
   document.querySelector(".sc-score h3").textContent = !teamsOn() ? "🏆 TOP10" : !all ? "🏆 チーム順位" : anyPoint() ? "🏆 全チームの順位" : "🏆 結果発表　まだ得点が入っていません";
   $("scList").innerHTML = (meta ? sortedBuzzes() : []).map((b, i) => {
-    const got = gotArtist(b.pid), isLocked = !!locked[b.pid] && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open";
+    const got = gotArtist(b.pid), isLocked = isOut(b.pid) && !got, isTurn = ans && ans.pid === b.pid && meta.state === "open" && !out;
     return "<li class=\"" + (got ? "got" : isLocked ? "locked" : i === 0 ? "first" : "") + "\"><span class=\"rank\">" + (i + 1) + "位</span>" +
-      "<span class=\"bname\"><span class=\"nm\" data-fit=\"name\">" + esc(b.name) + "</span>" + (isLocked || got ? "<span class=\"tag\" data-fit=\"name\">" + (got ? "（アーティスト正解 ＋1点）" : "（不正解）") + "</span>" : "") +
+      "<span class=\"bname\"><span class=\"nm\" data-fit=\"name\">" + esc(b.name) + "</span>" + (isLocked || got ? "<span class=\"tag\" data-fit=\"name\">" + (got ? "（アーティスト正解 ＋1点）" : esc(tryText(b.pid))) + "</span>" : "") +
       (isTurn ? "<span class=\"turn\">🎤 回答中</span>" : "") + "</span>" + scoreTag(b.pid) + "</li>";
   }).join("");
 }
@@ -3038,7 +3397,7 @@ function scSpButton(){
 function attachRoom(){
   S = { meta: null, players: {}, buzzes: {}, locked: {}, loaded: new Set() };
   sndPrev = null; clearTimeout(rollTimer);
-  const render = () => { document.body.classList.toggle("teams", teamsOn()); if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); watchSounds(); watchRoll(render); watchTeams(); };
+  const render = () => { document.body.classList.toggle("teams", teamsOn()); document.body.classList.toggle("typemode", isType()); if (role === "host") keepAwake(isType()); if (role === "host") hostRender(); else if (role === "screen") screenRender(); else playerRender(); syncTurn(); turnTick(); fitAll(); watchSounds(); watchRoll(render); watchTeams(); };
   const off = db.ref(".info/serverTimeOffset"), offCb = off.on("value", s => { clockOffset = s.val() || 0; });
   listeners.push({ ref: off, cb: offCb });
   listen("meta", v => { S.meta = v; render(); });
@@ -3053,6 +3412,17 @@ $("btnRolePlayer").addEventListener("click", () => {
   $("inName").value = localStorage.getItem("introdon_name") || "";
   show("scr-join");
 });
+$("btnRoleSolo").addEventListener("click", soloEnter);
+$("btnModeJudge").addEventListener("click", () => setNewMode("judge"));
+$("btnModeType").addEventListener("click", () => setNewMode("type"));
+setNewMode(newMode);
+["plOpts", "soloOpts"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (b) typePick(+b.dataset.c); }));
+$("btnSoloStart").addEventListener("click", soloStart);
+$("btnSoloBuzz").addEventListener("click", soloBuzz);
+$("btnSoloNext").addEventListener("click", soloNext);
+$("btnSoloEnd").addEventListener("click", soloEnd);
+$("btnSoloAgain").addEventListener("click", soloAgain);
+$("btnSoloQuit").addEventListener("click", soloQuit);
 $("btnRoleHelp").addEventListener("click", () => show("scr-help"));
 document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => show("scr-role")));
 $("btnRoleScreen").addEventListener("click", () => show("scr-screenjoin"));
@@ -3065,6 +3435,7 @@ $("btnCreateRoom").addEventListener("click", createRoom);
 $("btnJoin").addEventListener("click", joinRoom);
 $("btnStart").addEventListener("click", hostStart);
 $("btnNext").addEventListener("click", hostNext);
+$("btnShowAnswer").addEventListener("click", hostShowAnswer);
 $("btnCloseRoom").addEventListener("click", hostCloseRoom);
 $("btnFinal").addEventListener("click", hostFinal);
 $("btnFinalNext").addEventListener("click", () => { if (Date.now() - finalAt > 700) hostFinalNext(); });
@@ -3141,7 +3512,7 @@ $("spDeviceSel").addEventListener("change", e => {
   spRenderPlaylist();
 });
 $("btnSpStart").addEventListener("click", () => { spActivate(); spPlayNext(true); });
-$("spNow").addEventListener("click", () => { spShowName = !spShowName; spRenderPlaylist(); });
+$("spNow").addEventListener("click", () => { if (nameSecret()) return; spShowName = !spShowName; spRenderPlaylist(); });
 $("btnSpNext").addEventListener("click", () => { spActivate(); spPlayNext(false); });
 document.addEventListener("visibilitychange", () => { // Spotifyアプリで再生して戻ってきたら、デバイスを探し直す
   if (!document.hidden && role === "host" && spIsConnected() && spSdkSettled && !spSdkId && !spDeviceId) spRefreshDevices();
@@ -3159,8 +3530,9 @@ $("btnFileStart").addEventListener("click", () => flPlayNext(true));
 $("btnFileNext").addEventListener("click", () => flPlayNext(false));
 $("btnFilePause").addEventListener("click", () => { hostTouched(true); flPause(false); });
 $("btnFilePlay").addEventListener("click", () => { hostTouched(false); flResume(); });
-$("fileNow").addEventListener("click", () => { flShowName = !flShowName; flRender(); });
+$("fileNow").addEventListener("click", () => { if (nameSecret()) return; flShowName = !flShowName; flRender(); });
 $("hostNow").addEventListener("click", () => {
+  if (nameSecret()) return;
   if (audioSource === "file") flShowName = !flShowName; else spShowName = !spShowName;
   renderNow();
 });
@@ -3186,6 +3558,7 @@ openRoomLink();
     const meta = S.meta, st = meta && meta.state;
     if ((scr === "scr-host" || scr === "scr-screen") && st === "result") return "result";
     if (scr === "scr-host") return st === "judged" ? "correct" : st === "open" ? (currentAnswerer() ? "answer" : "open") : "waiting";
+    if (scr === "scr-solo" && soloOn) return st === "judged" ? (meta.won ? "correct" : "lost") : st === "open" ? (meta.quiz ? "turn" : "open") : st;
     if (scr !== "scr-player" && scr !== "scr-screen") return "idle";
     if (!meta) return "closed";
     if (scr === "scr-screen") return st === "judged" ? "correct" : st === "open" ? (currentAnswerer() ? "answer" : "open") : "waiting";
@@ -3195,7 +3568,7 @@ openRoomLink();
     }
     if (st === "judged") return meta.winnerId === myPid ? "won" : "lost";
     if (gotArtist(myPid) && st === "open") return "scored";
-    if ((S.locked || {})[myPid]) return "locked";
+    if (isOut(myPid)) return "locked";
     if (st !== "open") return "waiting";
     if (!(S.buzzes || {})[myPid]) return "open";
     const a = currentAnswerer();
@@ -3230,7 +3603,7 @@ openRoomLink();
         if ($("confetti")) $("confetti").remove();
         if (scr !== "scr-player" || stage === "champ") confetti();
       }
-      else if ((stage === "won" || stage === "correct") && ["open", "answer", "turn", "buzzed"].includes(prev)) confetti();
+      else if ((stage === "won" || (stage === "correct" && (S.meta.winnerId || S.meta.won))) && ["open", "answer", "turn", "buzzed"].includes(prev)) confetti();
       else if (stage !== prev && $("confetti")) $("confetti").remove(); // 次の状態に持ち越さない
       prev = stage; seen = st; seenStep = step;
       fitAll();
@@ -3238,7 +3611,7 @@ openRoomLink();
   }
   const mo = new MutationObserver(sync);
   SCREENS.forEach(s => mo.observe($(s), { attributes: true, attributeFilter: ["class"] }));
-  ["hostState", "plStatus", "buzzList", "scState", "scList"].forEach(id => mo.observe($(id), { childList: true }));
+  ["hostState", "plStatus", "buzzList", "scState", "scList", "soloState"].forEach(id => mo.observe($(id), { childList: true }));
   sync();
 
   /* 押した瞬間の手応え：通信を待たずに沈め、金の輪を1回だけ広げる */

@@ -348,6 +348,8 @@
   .champ p, .champ ul { width: 100%; margin: 0; padding: 0; list-style: none; } .champ li { overflow: hidden; } .champ .more { align-self: center; font-size: .65em; }
   .champ .fl { font-size: 22px; } .champ .fn { font-size: 40px; } .champ .fp { font-size: 24px; } .champ .fp b { font-family: var(--num); font-size: 1.7em; line-height: 1.1; }
   .champ .fn.n2 { font-size: 32px; } .champ .fn.n3 { font-size: 26px; } .champ .fn.n4 { display: grid; grid-template-columns: 1fr 1fr; gap: 0 1em; font-size: 20px; }
+  .champ .solo span { display: block; overflow: hidden; } .champ .solo .ct { padding: 0 .15em; font-size: .5em; font-weight: 800; }
+  @media (max-aspect-ratio: 1/1) { #scFinal .solo .ct { font-size: .28em; } #scFinal .solo.n4 .ct { font-size: .4em; } } /* 縦長の画面では名前が縮むので、チーム名も小さく */
   .champ .fr { font-size: 34px; } .champ .fr b { font-family: var(--num); font-size: 96px; line-height: 1.05; }
   .champ.p2 { background: linear-gradient(180deg, #f1f3fb, #b9bfd2); box-shadow: 0 0 44px rgba(200,208,235,.3); } .champ.p3 { background: linear-gradient(180deg, #f0b98c, #c9824c); box-shadow: 0 0 44px rgba(214,140,84,.32); }
   .podium { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; } .podium:empty { display: none; }
@@ -906,8 +908,8 @@
 /* ===== イントロドン早押し（早押し判定専用） =====
    データ: games/introdon/rooms/{CODE}/
      meta   : { state: "waiting"|"open"|"judged"|"result"（結果発表）, qnum, winnerId, winnerName, hostId, createdAt,
-                reveal（結果発表の進み具合。0 = 待機／3・2・1 = その順位まで発表／9 = 全員の順位）,
-                roll（ドラムロール中だけ { n: これから発表する順位の数字, at: 開始時刻 }。名前や得点は入れない）,
+                reveal（結果発表の進み具合。0 = 待機／3・2・1 = その順位まで発表／9 = 全員の順位。チーム戦ではチームの 3・2・1 のあとに 13・12・11 = 個人の3位・2位・1位 が続く）,
+                roll（ドラムロール中だけ { n: これから発表する段階（reveal と同じ数字）, at: 開始時刻 }。名前や得点は入れない）,
                 teams（チーム戦の所属。{ playerId: 0〜5 }）, teamNames（6チームの名前。これがある間がチーム戦モード）,
                 answerTitle, answerArtist }  ← 答え。正解の確定と同時に載せ、次の問題・早押し開始で消す
      players/{playerId} : { name, joinedAt }
@@ -1217,7 +1219,7 @@ function watchSounds(){
   if (m.state === "result") {
     const { step, roll } = sndPrev;
     if (was.state !== "result") { if (step !== REVEAL_ALL) sndOpening(); } // だれにも得点がなければ鳴らさない
-    else if (step !== was.step) { if (step === REVEAL_ALL) sndClosing(); else if (step) sndSting(step); }
+    else if (step !== was.step) { if (step === REVEAL_ALL) sndClosing(); else if (step) sndSting(stepRank(step)); }
     else if (roll && roll !== was.roll) sndRoll();
     return;
   }
@@ -2208,11 +2210,14 @@ function isOut(pid){ return !!(S.locked || {})[pid] || gotArtist(pid); }
    書くのはホストだけで、必ず update による部分更新にする */
 const POINTS = { ok: 3, title: 2, artist: 1 };
 function scoreOf(pid){ return ((S.meta && S.meta.scores) || {})[pid] || 0; }
+function ranked(rows){ // 並べ終えた行に順位を付ける。同点は同じ順位
+  rows.forEach((x, i) => { x.rank = i && rows[i - 1].pt === x.pt ? rows[i - 1].rank : i + 1; });
+  return rows;
+}
 function scoreRows(){ // 点数の高い順。同点は pid 順（部屋を開いている間変わらない）で並べ、順位は同じにする
   const pl = S.players || {}, names = (S.meta && S.meta.scoreNames) || {}, pids = new Set([...Object.keys(pl), ...Object.keys((S.meta && S.meta.scores) || {})]);
   const rows = [...pids].map(pid => ({ pid, name: (pl[pid] && pl[pid].name) || names[pid] || "", pt: scoreOf(pid) })).sort((a, b) => (b.pt - a.pt) || (a.pid < b.pid ? -1 : 1));
-  rows.forEach((x, i) => { x.rank = i && rows[i - 1].pt === x.pt ? rows[i - 1].rank : i + 1; });
-  return rows;
+  return ranked(rows);
 }
 /* ---------- チーム戦 ----------
    meta/teamNames（6件の配列）がある間がチーム戦モード。所属は meta/teams/{pid} に 0〜5 で持ち、合計は表示のたびに meta/scores から計算する。
@@ -2228,8 +2233,7 @@ function teamRows(){ // 合計の高い順。同点は順位を同じにして�
     const members = all.filter(x => teamOf(x.pid) === i);
     return { team: i, name: teamName(i), members, pt: members.reduce((n, x) => n + x.pt, 0) };
   }).sort((a, b) => (b.pt - a.pt) || (a.team - b.team));
-  rows.forEach((x, i) => { x.rank = i && rows[i - 1].pt === x.pt ? rows[i - 1].rank : i + 1; });
-  return rows;
+  return ranked(rows);
 }
 const teamLabel = i => "<i class=\"tc t" + i + "\"></i>" + esc(teamName(i));
 function renderTeams(id, withMembers){
@@ -2244,6 +2248,9 @@ function renderRanking(id, max){ // 順位表。チーム戦ではチームの�
 }
 const rankRows = () => teamsOn() ? teamRows() : scoreRows(); // 結果発表の対象
 const rankName = x => teamsOn() ? teamLabel(x.team) : esc(x.name) + " さん";
+const soloRows = () => ranked(scoreRows().filter(x => teamOf(x.pid) !== null)); // チーム戦の「個人の部」の対象。チームの合計と同じく、所属が残っている人
+const teamDot = pid => "<i class=\"tc t" + teamOf(pid) + "\"></i>";
+const soloName = x => "<li><span data-fit=\"name\">" + esc(x.name) + " さん</span>" + "<span class=\"ct\" data-fit=\"name\">" + teamLabel(teamOf(x.pid)) + "</span></li>"; // 個人の部：名前の下に所属チーム
 const isChampion = pid => champions().some(x => teamsOn() ? x.team === teamOf(pid) : x.pid === pid);
 const shuffled = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 async function hostTeams(){ // 入室中の全員を分ける（もう一度押すと分け直し）。参加者とチームの順をそれぞれ混ぜ、1人ずつ順に配るので、人数の差は1人以内になる
@@ -2305,19 +2312,24 @@ function renderScores(id, max){
 const atResult = () => !!S.meta && S.meta.state === "result"; // 結果発表の間
 function champions(){ return rankRows().filter(x => x.pt && x.rank === 1); } // 優勝者（チーム戦では優勝チーム）。同点なら全員、だれにも得点がなければ空
 /* いまの発表の段階（meta/reveal）。だれにも得点がなければ、発表するものがないので最初から 9（全員の順位）。結果発表の外では null */
-const REVEAL_ALL = 9;
+const REVEAL_ALL = 9, SOLO = 10;                 // チーム戦の「個人の部」は、順位に SOLO を足した 13・12・11
+const isSolo = step => step > SOLO;
+const stepRank = step => isSolo(step) ? step - SOLO : step === REVEAL_ALL ? 1 : step;
+const stepRows = step => isSolo(step) ? soloRows() : rankRows();
+const stepLabel = step => (isSolo(step) ? "個人" : "") + stepRank(step) + "位";
 function finalStep(){ return !atResult() ? null : champions().length ? S.meta.reveal || 0 : REVEAL_ALL; }
-/* 次に発表する段階。得点のある人がいる順位だけを 3位→2位→1位 とたどる（同点で欠けた順位は飛ばす）。もうなければ null */
+/* 次に発表する段階。得点のある人（チーム）がいる順位だけを 3位→2位→1位 とたどる（同点で欠けた順位は飛ばす）。
+   チーム戦ではチームの部のあとに個人の部が続き、最後に全員の順位を出す。もうなければ null */
 function nextStep(){
-  const now = finalStep();
+  const now = finalStep(), order = teamsOn() ? [3, 2, 1, 13, 12, 11] : [3, 2, 1];
   if (now === null || now === REVEAL_ALL) return null;
-  return [3, 2, 1].find(n => (!now || n < now) && rankRows().some(x => x.pt && x.rank === n)) || REVEAL_ALL;
+  return order.slice(order.indexOf(now) + 1).find(n => stepRows(n).some(x => x.pt && x.rank === stepRank(n))) || REVEAL_ALL;
 }
 /* 発表の前のドラムロール。ホストが meta/roll を書くと全画面で始まり、ROLL_MS 後にホストが meta/reveal を進めて終わる。
    ホストの画面が閉じられて残ったままになったら、ROLL_KEEP_MS でなかったことにする（ボタンを押し直せば発表できる） */
 const ROLL_MS = 1200, ROLL_KEEP_MS = 10000;
 const rollAge = () => Date.now() + clockOffset - S.meta.roll.at;
-function rollRank(){ return atResult() && S.meta.roll && rollAge() < ROLL_KEEP_MS ? S.meta.roll.n : 0; } // ロール中の順位。ロール中でなければ 0
+function rollRank(){ return atResult() && S.meta.roll && rollAge() < ROLL_KEEP_MS ? S.meta.roll.n : 0; } // ロール中の段階（reveal と同じ数字）。ロール中でなければ 0
 let rollTimer = 0;
 function watchRoll(render){ // 部屋の変化のたびに呼ぶ。ホストは、再読み込みで戻ったときも途中のロールを引き継いで発表する
   clearTimeout(rollTimer);
@@ -2326,16 +2338,16 @@ function watchRoll(render){ // 部屋の変化のたびに呼ぶ。ホストは�
   rollTimer = role === "host" ? setTimeout(hostRollEnd, age < ROLL_MS ? Math.min(ROLL_MS, ROLL_MS - age) : 300) : setTimeout(render, Math.min(ROLL_KEEP_MS, ROLL_KEEP_MS - age) + 50);
 }
 function renderChamp(id, podId){ // 発表中の順位を大きく（id）、発表ずみの順位を小さく（podId）出す
-  const el = $(id), step = finalStep(), roll = rollRank(), rank = roll ? 0 : step === REVEAL_ALL ? 1 : step, rows = step === null ? [] : rankRows().filter(x => x.pt);
+  const el = $(id), step = finalStep(), roll = rollRank(), cur = roll || step, solo = isSolo(cur), rank = roll ? 0 : stepRank(step), rows = step === null ? [] : stepRows(cur).filter(x => x.pt);
   const win = rows.filter(x => x.rank === rank), n = win.length, more = n > 8 ? n - 7 : 0;
   el.classList.toggle("none", !n); el.classList.toggle("p2", rank === 2); el.classList.toggle("p3", rank === 3);
   el.classList.toggle("roll", !!roll);
-  el.innerHTML = step === null ? "" : roll ? "<p class=\"fd\">🥁</p><p class=\"fl\" data-fit>第" + roll + "位は…</p>" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (rows.length ? "これから順位を発表します" : "まだ得点が入っていません") + "</p>"
-    : "<p class=\"fl\">" + (step === REVEAL_ALL ? "🏆 優勝" : ["", "🏆 1位・優勝", "🥈 2位", "🥉 3位"][rank]) + "</p><ul class=\"fn n" + Math.min(n, 4) + "\">" + win.slice(0, more ? 7 : 8).map(x => "<li data-fit=\"name\">" + rankName(x) + "</li>").join("") + (more ? "<li class=\"more\">ほか" + more + "人</li>" : "") +
+  el.innerHTML = step === null ? "" : roll ? "<p class=\"fd\">🥁</p><p class=\"fl\" data-fit>" + (solo ? "個人 " : "") + "第" + stepRank(roll) + "位は…</p>" : !n ? "<p class=\"fl\">🏆 結果発表</p><p class=\"f0\">" + (rows.length ? "これから順位を発表します" : "まだ得点が入っていません") + "</p>"
+    : "<p class=\"fl\">" + (step === REVEAL_ALL ? "🏆 優勝" : solo ? ["", "🏆 ", "🥈 ", "🥉 "][rank] + stepLabel(step) : ["", "🏆 1位・優勝", "🥈 2位", "🥉 3位"][rank]) + "</p><ul class=\"fn n" + Math.min(n, 4) + (solo ? " solo" : "") + "\">" + win.slice(0, more ? 7 : 8).map(x => solo ? soloName(x) : "<li data-fit=\"name\">" + rankName(x) + "</li>").join("") + (more ? "<li class=\"more\">ほか" + more + "人</li>" : "") +
       "</ul><p class=\"fp\"><b>" + win[0].pt + "</b>点</p>";
-  $(podId).innerHTML = !step || step === REVEAL_ALL ? "" : [2, 3].filter(k => k > (roll || step)).map(k => {
+  $(podId).innerHTML = !step || step === REVEAL_ALL ? "" : [2, 3].filter(k => k > stepRank(cur)).map(k => {
     const xs = rows.filter(x => x.rank === k), rest = xs.length > 4 ? xs.length - 3 : 0;
-    return !xs.length ? "" : "<li class=\"p" + k + "\"><span class=\"pr\">" + k + "位</span><span class=\"pn\" data-fit=\"name\">" + xs.slice(0, rest ? 3 : 4).map(rankName).join("・") + (rest ? " ほか" + rest + "人" : "") + "</span><span class=\"pp\">" + xs[0].pt + "点</span></li>";
+    return !xs.length ? "" : "<li class=\"p" + k + "\"><span class=\"pr\">" + k + "位</span><span class=\"pn\" data-fit=\"name\">" + xs.slice(0, rest ? 3 : 4).map(solo ? x => teamDot(x.pid) + esc(x.name) + " さん" : rankName).join("・") + (rest ? " ほか" + rest + "人" : "") + "</span><span class=\"pp\">" + xs[0].pt + "点</span></li>";
   }).join("");
   const now = (roll ? "roll" + roll : "") + "/" + step;
   if (el.dataset.step !== now) { // 次の順位に進んだときだけ、登場の動きをやり直す
@@ -2526,7 +2538,7 @@ function hostRender(){
     if (all) renderRanking("hostFinalList"); else $("hostFinalList").innerHTML = "";
     $("btnFinalNext").classList.toggle("hidden", !next);
     $("btnFinalNext").disabled = !!rollRank();
-    $("btnFinalNext").textContent = !next ? "" : rollRank() ? "🥁 " + next + "位を発表中…" : next === REVEAL_ALL ? "全員の順位を見る" : next + "位を発表する";
+    $("btnFinalNext").textContent = !next ? "" : next === REVEAL_ALL ? "全員の順位を見る" : rollRank() ? "🥁 " + stepLabel(next) + "を発表中…" : stepLabel(next) + "を発表する";
   }
   // 参加者
   $("playerList").innerHTML = Object.keys(players).map(pid =>
@@ -3051,7 +3063,10 @@ openRoomLink();
     if (scr !== "scr-player" && scr !== "scr-screen") return "idle";
     if (!meta) return "closed";
     if (scr === "scr-screen") return st === "judged" ? "correct" : st === "open" ? (currentAnswerer() ? "answer" : "open") : "waiting";
-    if (st === "result") return [1, REVEAL_ALL].includes(finalStep()) && isChampion(myPid) ? "champ" : "result";
+    if (st === "result") {
+      const step = finalStep(), top = step === SOLO + 1 ? soloRows().some(x => x.pt && x.rank === 1 && x.pid === myPid) : [1, REVEAL_ALL].includes(step) && isChampion(myPid);
+      return top ? "champ" : "result";
+    }
     if (st === "judged") return meta.winnerId === myPid ? "won" : "lost";
     if (gotArtist(myPid) && st === "open") return "scored";
     if ((S.locked || {})[myPid]) return "locked";
@@ -3085,7 +3100,7 @@ openRoomLink();
       if (step !== null && step !== REVEAL_ALL) body.dataset.reveal = "1"; else delete body.dataset.reveal;
       if (step !== null && rollRank()) body.dataset.roll = "1"; else delete body.dataset.roll;
       if (st && seen && (st === "result") !== (seen === "result")) window.scrollTo(0, 0); // 画面が丸ごと替わるので先頭から見せる
-      if (step === 1 && seen === "result" && seenStep !== 1) { // 1位が発表された瞬間（ホスト・スクリーン・優勝者）
+      if ((step === 1 || step === SOLO + 1) && seen === "result" && seenStep !== step) { // 1位が発表された瞬間（ホスト・スクリーン・優勝者。チーム戦では個人の1位でも、ホスト・スクリーン・本人）
         if ($("confetti")) $("confetti").remove();
         if (scr !== "scr-player" || stage === "champ") confetti();
       }

@@ -652,7 +652,7 @@
     </div>
   </div>
   <p class="hp-note">⏱ カウントが0になっても、自動では移りません。</p>
-  <p class="hp-note">🎨 参加者が4人以上のときは、出題者が<kbd>チーム分け</kbd>を押すと、2〜6チーム（1チーム最大10人）に分かれて、チームの合計点で競えます。チーム数は、人数に合わせて出題者が選べます。ランダムに分けるか、参加者が自分でチームを選ぶかを、出題者が決められます。チーム名は出題者が変えられます。チーム戦の結果発表では、チームの順位に続けて、個人の3位から1位も発表します。</p>
+  <p class="hp-note">🎨 参加者が4人以上のときは、出題者が<kbd>チーム分け</kbd>を押すと、2〜6チーム（1チーム最大20人）に分かれて、チームの合計点で競えます。チーム数は、人数に合わせて出題者が選べます。ランダムに分けるか、参加者が自分でチームを選ぶかを、出題者が決められます。チーム名は出題者が変えられます。チーム戦の結果発表では、チームの順位に続けて、個人の3位から1位も発表します。</p>
 
   <h3>用意するもの</h3>
   <div class="hp-prep">
@@ -930,9 +930,10 @@
                 roll（ドラムロール中だけ { n: これから発表する段階（reveal と同じ数字）, at: 開始時刻 }。名前や得点は入れない）,
                 teams（チーム戦の所属。{ playerId: 0〜5。得点を持って退室した人は -1 }）, teamNames（チームの名前。これがある間がチーム戦モードで、件数がチーム数）,
                 teamMode（チームの組み方。"random" = ランダム／"pick" = 参加者が選ぶ）,
-                started（最初の「早押し開始」を押したら true。以後、参加者はチームを選べない）,
+                started・startedAt（最初の「早押し開始」を押したら true と、そのサーバー時刻。以後、それより前からいた参加者はチームを選べない。
+                「全員選び直す」と「チームを解散」で消す）,
                 answerTitle, answerArtist }  ← 答え。正解の確定と同時に載せ、次の問題・早押し開始で消す
-     players/{playerId} : { name, joinedAt }
+     players/{playerId} : { name, joinedAt }（joinedAt はこの部屋に最初に入った時刻。入り直しやつながり直しでは変えない）
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
      locked/{playerId}  : true（その問題で不正解になった人）
    順位は buzzes を at（サーバー時刻）の昇順に並べて決める。端末の時計は使わない。
@@ -2245,19 +2246,21 @@ function scoreRows(){ // 点数の高い順。同点は pid 順（部屋を開�
    退室（本人）と削除（ホスト）のときだけ所属を消す。参加者が meta に書くのは、meta/teams の自分の分だけ（選べるモードで選んだとき・退室のとき）。
    未所属の得点者も個人の部に出す。通信切れの人と見分けるため、得点を持って退室した人は、所属を消すかわりに -1（退室ずみ）にする */
 const TEAM_DEFAULTS = ["レッドチーム", "ブルーチーム", "イエローチーム", "グリーンチーム", "パープルチーム", "オレンジチーム"];
-const TEAM_MIN = 4, TEAM_MAX = 10, TEAM_NAME_MAX = 12, TEAM_LEFT = -1; // TEAM_MAX = 1チームの上限
+const TEAM_MIN = 4, TEAM_MAX = 20, TEAM_NAME_MAX = 12, TEAM_LEFT = -1; // TEAM_MAX = 1チームの上限
 const teamsOn = () => !!S.meta && !!S.meta.teamNames;
 const teamsPick = () => teamsOn() && S.meta.teamMode === "pick"; // 参加者が自分で選ぶモード
 const teamCount = () => Math.min(S.meta.teamNames.length, TEAM_DEFAULTS.length);
-let teamWant = null;                             // ホストが選んだチーム数。選んでいなければ null（いちばん多い数）
-function teamRange(n){ // n 人で選べるチーム数 [下限, 上限]。1チーム2人以上・TEAM_MAX 人以下
+let teamWant = null;                             // ホストが選んだチーム数。選んでいなければ null（1チーム2人以上になる、いちばん多い数）
+function teamRange(n){ // n 人で選べるチーム数 [下限, 上限]。どのチームも1人以上・TEAM_MAX 人以下
   const max = TEAM_DEFAULTS.length;
-  return [Math.min(max, Math.max(2, Math.ceil(n / TEAM_MAX))), Math.min(max, Math.floor(n / 2))];
+  return [Math.min(max, Math.max(2, Math.ceil(n / TEAM_MAX))), Math.min(max, n - 1)];
 }
-const teamCountFor = n => { const [lo, hi] = teamRange(n); return Math.max(lo, Math.min(hi, teamWant || hi)); };
+const teamCountFor = n => { const [lo, hi] = teamRange(n); return Math.max(lo, Math.min(hi, teamWant || Math.floor(n / 2))); };
 const teamSize = i => Object.values(S.meta.teams || {}).filter(x => x === i).length; // 所属している人数。通信が切れている人も入れる
-const gameStarted = () => !!S.meta && (!!S.meta.started || ["open", "judged"].includes(S.meta.state));
-const pickOpen = () => teamsPick() && !gameStarted() && !atResult(); // 参加者がチームを選べる間
+const gameStarted = () => !!S.meta && !!S.meta.started;
+const isLate = pid => gameStarted() && !!(S.players || {})[pid] && S.players[pid].joinedAt > S.meta.startedAt; // 開始より後に入った人
+const mayPick = (pid, team) => teamsPick() && !atResult() && (!gameStarted() || (isLate(pid) && !(Number.isInteger(team) && team >= 0))); // いまの所属が team の人が、チームを選べるか。開始後は、後から入った未所属の人だけ（1回だけ）
+const pickOpen = () => mayPick(myPid, teamOf(myPid)) && !(gameStarted() && myJoin.used === S.meta.startedAt); // 自分が選べる間
 const teamIds = n => TEAM_DEFAULTS.map((_, i) => i).slice(0, n);
 const teamName = i => S.meta.teamNames[i] || TEAM_DEFAULTS[i];
 const teamMark = pid => teamsOn() && S.meta.teams ? S.meta.teams[pid] : undefined;
@@ -2306,8 +2309,9 @@ async function hostTeams(){ // ランダムモード：入室中の全員を分�
 }
 async function hostTeamsPick(){ // 選べるモード：全員を未所属にして、参加者に選んでもらう（もう一度押すと選び直し）
   const pids = Object.keys(S.players || {});
-  if (!S.meta || atResult() || pids.length < TEAM_MIN) return;
-  try { await roomRef().child("meta").update({ teams: absentMarks(pids), teamNames: nextTeamNames(teamCountFor(pids.length)), teamMode: "pick" }); } catch (e) {}
+  if (!S.meta || atResult() || pids.length < TEAM_MIN || (gameStarted() && teamsOn() && !teamsPick())) return; // ランダムの途中では、所属が全部消えないように切り替えさせない
+  const again = teamsPick() ? { started: null, startedAt: null } : {}; // 全員選び直す＝新しい回戦なので、開始の印も消す
+  try { await roomRef().child("meta").update({ ...again, teams: absentMarks(pids), teamNames: nextTeamNames(teamCountFor(pids.length)), teamMode: "pick" }); } catch (e) {}
 }
 function pickTeam(i){ // 参加者が自分のチームを選ぶ。最初の問題が始まるまで。満員のチームには入れない
   if (role !== "player" || !pickOpen() || !(S.players || {})[myPid] || !(i >= 0 && i < teamCount()) || teamOf(myPid) === i || teamSize(i) >= TEAM_MAX) return;
@@ -2316,7 +2320,7 @@ function pickTeam(i){ // 参加者が自分のチームを選ぶ。最初の問�
 }
 async function hostTeamsOff(){
   teamWant = null;
-  try { await roomRef().child("meta").update({ teams: null, teamNames: null, teamMode: null }); } catch (e) {}
+  try { await roomRef().child("meta").update({ teams: null, teamNames: null, teamMode: null, started: null, startedAt: null }); } catch (e) {}
 }
 function hostTeamName(i, value){ // 空欄は初期値に戻す
   const name = [...value.trim()].slice(0, TEAM_NAME_MAX).join("") || TEAM_DEFAULTS[i];
@@ -2327,7 +2331,7 @@ function lateTeams(){ // 選べるモード：同時に選んで11人目にな�
   if (!teamsPick()) { teamSeen = null; return {}; }
   const cur = { ...S.meta.teams }, was = teamSeen || {}, up = {}, full = i => Object.values(cur).filter(x => x === i).length > TEAM_MAX;
   Object.keys(cur).filter(pid => cur[pid] >= 0 && cur[pid] !== was[pid]).reverse().forEach(pid => {
-    if (!(teamSeen && !pickOpen()) && !full(cur[pid])) return;
+    if (!(teamSeen && !mayPick(pid, was[pid])) && !full(cur[pid])) return;
     cur[pid] = was[pid] === undefined ? null : was[pid];
     if (cur[pid] !== null && full(cur[pid])) cur[pid] = null;
     up["teams/" + pid] = cur[pid];
@@ -2363,9 +2367,10 @@ function renderTeamBox(){ // ホストのチーム分けと、名前の入力欄
   $("teamBox").classList.toggle("hidden", !on && !enough); $("teamBox").classList.toggle("on", on);
   $("btnTeams").classList.toggle("hidden", !enough); $("btnTeamsPick").classList.toggle("hidden", !enough);
   $("btnTeams").innerHTML = (!on ? "🎨 チーム分け" : pick ? "🎨 ランダムで分け直す" : "🎨 もう一度分ける") + "<small>" + (pick ? "均等に" : "ランダム") + k + "</small>";
-  $("btnTeamsPick").innerHTML = (!on ? "🙋 チーム分け" : pick ? "🙋 全員選び直す" : "🙋 選べるモードに切り替える") + "<small>" + (gameStarted() ? "開始後は選べません" : on ? "全員未所属に" : "参加者が選ぶ") + k + "</small>";
+  $("btnTeamsPick").innerHTML = (!on ? "🙋 チーム分け" : pick ? "🙋 全員選び直す" : "🙋 選べるモードに切り替える") + "<small>" + (pick ? "全員未所属に" + k : gameStarted() ? (on ? "開始後は切り替えられません" : "開始後は選べません" + k) : (on ? "全員未所属に" : "参加者が選ぶ") + k) + "</small>";
+  $("btnTeamsPick").disabled = on && !pick && gameStarted();
   $("teamMode").innerHTML = !on ? "" : (pick ? "🙋 選べるモード（" : "🎨 ランダムモード（") + teamCount() + "チーム）" + (free ? "・未所属 <b>" + free + "</b>人" : pick ? "・全員がチームを選びました" : "") +
-    (free && teamIds(teamCount()).every(i => teamSize(i) >= TEAM_MAX) ? "　全チームが満員です" + (teamCount() < hi ? "。チーム数を増やして分け直せます" : "") : pick && gameStarted() ? "　🔒 チーム選びは締め切りました" : "");
+    (free && teamIds(teamCount()).every(i => teamSize(i) >= TEAM_MAX) ? "　全チームが満員です" + (teamCount() < hi ? "。チーム数を増やして分け直せます" : "") : pick && gameStarted() ? "　🔒 チーム選びは締め切りました（「全員選び直す」で、また選べます）" : "");
   $("teamNum").classList.toggle("hidden", !enough);
   const nums = "<span>" + (on ? "分け直すときのチーム数" : "チーム数") + "</span>" + Array.from({ length: Math.max(0, hi - lo + 1) }, (_, i) => lo + i).map(n => "<button type=\"button\" data-num=\"" + n + "\" aria-pressed=\"" + (n === num) + "\"" + (n === num ? " class=\"on\"" : "") + ">" + n + "</button>").join("");
   if ($("teamNum").dataset.now !== nums) { $("teamNum").dataset.now = nums; $("teamNum").innerHTML = nums; } // 押している途中で作り直さない
@@ -2381,7 +2386,7 @@ function renderMyTeam(){
   const on = teamsOn(), i = teamOf(myPid), el = $("plTeam"), scr = $("scr-player"), me = on ? teamRows().find(x => x.team === i) : null;
   TEAM_DEFAULTS.forEach((_, k) => { el.classList.toggle("t" + k, k === i); scr.classList.toggle("t" + k, k === i); }); scr.classList.toggle("inteam", i !== null);
   el.classList.toggle("hidden", !on);
-  el.innerHTML = !on ? "" : !me ? (pickOpen() ? "<strong>チーム未所属</strong>下の「チームを選ぶ」から選んでね" : teamsPick() ? "<strong>チーム未所属</strong>ゲームが始まったので選べません" : teamIds(teamCount()).every(i => teamSize(i) >= TEAM_MAX) ? "<strong>チーム未所属</strong>いまは全チームが満員です" : "チームを決めています…") : "<strong>" + teamLabel(i) + "</strong>チーム合計 <b>" + me.pt + "</b>点・" + (me.pt ? "<b>" + me.rank + "</b>位" : "順位なし");
+  el.innerHTML = !on ? "" : !me ? (pickOpen() ? "<strong>チーム未所属</strong>下の「チームを選ぶ」から" + (gameStarted() ? "1回だけ選べます" : "選んでね") : teamsPick() ? "<strong>チーム未所属</strong>ゲームが始まったので選べません" : teamIds(teamCount()).every(i => teamSize(i) >= TEAM_MAX) ? "<strong>チーム未所属</strong>いまは全チームが満員です" : "チームを決めています…") : "<strong>" + teamLabel(i) + "</strong>チーム合計 <b>" + me.pt + "</b>点・" + (me.pt ? "<b>" + me.rank + "</b>位" : "順位なし");
   renderTeams("plTeams"); renderPick();
 }
 let pickShut = 0, pickTouched = false;           // pickTouched：参加者が自分で開け閉めした。以後は、選ぶか締め切りになるまで勝手に動かさない
@@ -2392,6 +2397,7 @@ function renderPick(){ // チームを選ぶ欄。押している途中で消え
   const on = teamsPick(), open = pickOpen(), box = $("plPick"), list = $("plPickList"), mine = teamOf(myPid), was = box.dataset.mine;
   box.classList.toggle("hidden", !on); $("scr-player").classList.toggle("picking", on);
   if (!on) { delete box.dataset.mine; pickTouched = false; return; }
+  if (atResult()) return;                        // 結果発表の間は欄ごと隠れている。開け閉めの状態はそのまま残す
   if (list.children.length !== teamCount()) list.innerHTML = teamIds(teamCount()).map(i => "<button type=\"button\" class=\"t" + i + "\" data-pick=\"" + i + "\"><i class=\"tc\"></i><span class=\"sname\" data-fit=\"name\"></span><span class=\"tnum\"></span></button>").join("");
   [...list.children].forEach((b, i) => {
     const n = teamSize(i), full = n >= TEAM_MAX && i !== mine;
@@ -2399,7 +2405,7 @@ function renderPick(){ // チームを選ぶ欄。押している途中で消え
     b.classList.toggle("on", i === mine); b.setAttribute("aria-pressed", i === mine); b.disabled = !open || full;
   });
   box.classList.toggle("locked", !open);
-  $("plPickLabel").textContent = !open ? "🔒 開始後はチームを変えられません" : mine === null ? "🙋 チームを選ぶ（未所属）" : "🙋 チームを選び直す";
+  $("plPickLabel").textContent = !open ? "🔒 開始後はチームを変えられません" : mine === null ? (gameStarted() ? "🙋 チームを選ぶ（未所属・1回だけ）" : "🙋 チームを選ぶ（未所属）") : "🙋 チームを選び直す";
   const now = open ? String(mine) : "locked";
   if (was === now) return;
   box.dataset.mine = now;
@@ -2662,7 +2668,7 @@ async function hostStart(){
   if (playNext) audio().prime(); // ボタンを押した処理の中で呼ぶ必要がある
   try {
     const opening = roomRef().update({ // 前の問題の締め切り間際に届いた早押しが残っていれば、同時に消す
-      ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", "meta/started": true, "meta/winnerId": null, "meta/winnerName": null,
+      ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "open", ...(gameStarted() ? {} : { "meta/started": true, "meta/startedAt": TS() }), "meta/winnerId": null, "meta/winnerName": null,
       "meta/answerTitle": null, "meta/answerArtist": null, "meta/winPoints": null, "meta/artist": null, "meta/turn": null });
     if (playNext) audio().playNext(false, true); // 受付と同時に次の曲を流す。互いに待たないので、再生に失敗しても受付は開く
     await opening;
@@ -2773,6 +2779,14 @@ async function hostCloseRoom(){
 }
 
 /* ================= プレイヤー ================= */
+/* この部屋に最初に入った時刻を端末に覚え、入り直しやつながり直しでも同じ時刻を書く（新しい時刻だと、開始前からいた人が「後から入った人」になる）。
+   used：開始後にチームに入ったまま退室した回戦（startedAt）。入り直しても、同じ回戦ではもう選べない */
+let myJoin = {};
+function loadJoin(room, created){
+  try { myJoin = JSON.parse(localStorage.getItem("introdon_join")) || {}; } catch (e) { myJoin = {}; }
+  if (myJoin.room !== room || myJoin.created !== created) myJoin = { room, created };
+}
+function saveJoin(o){ Object.assign(myJoin, o); try { localStorage.setItem("introdon_join", JSON.stringify(myJoin)); } catch (e) {} }
 async function joinRoom(){
   const name = $("inName").value.trim(), code = $("inCode").value.trim().toUpperCase();
   $("joinMsg").textContent = "";
@@ -2793,7 +2807,8 @@ async function joinRoom(){
     myName = name; roomCode = code; role = "player";
     const base = RTDB_BASE + code;
     stage = "write";
-    await db.ref(base + "/players/" + myPid).set({ name, joinedAt: TS() });
+    loadJoin(code, metaSnap.val().createdAt || 0);
+    await db.ref(base + "/players/" + myPid).set({ name, joinedAt: myJoin.at || TS() });
     db.ref(base + "/players/" + myPid).onDisconnect().remove();
     db.ref(base + "/buzzes/" + myPid).onDisconnect().remove();
     db.ref(base + "/locked/" + myPid).onDisconnect().remove();
@@ -2817,6 +2832,7 @@ async function leaveRoom(){
       r.onDisconnect().cancel();
       r.remove();
     });
+    if (gameStarted() && teamOf(myPid) !== null) saveJoin({ used: S.meta.startedAt });
     const left = teamsOn() && scoreOf(myPid) ? TEAM_LEFT : null;
     if (left || teamOf(myPid) !== null) db.ref(base + "/meta").update({ ["teams/" + myPid]: left }).catch(() => {}); // players を消した後に書く（逆だと、ホストが入れ直してしまう）
   } catch (e) {}
@@ -2835,7 +2851,7 @@ function watchConnection(){
       const snap = await db.ref(RTDB_BASE + room + "/meta/state").once("value");
       if (!snap.exists() || role !== "player" || roomCode !== room) return;
       ["players", "buzzes", "locked"].forEach(k => db.ref(RTDB_BASE + room + "/" + k + "/" + myPid).onDisconnect().remove());
-      await db.ref(RTDB_BASE + room + "/players/" + myPid).set({ name: myName, joinedAt: TS() });
+      await db.ref(RTDB_BASE + room + "/players/" + myPid).set({ name: myName, joinedAt: myJoin.at || TS() });
     } catch (e) {}
   });
   listeners.push({ ref, cb });
@@ -2858,6 +2874,8 @@ function playerRender(){
   const fin = atResult();
   $("scr-player").classList.toggle("final", fin); $("plFinal").classList.toggle("hidden", !fin);
   if (!meta) { ["plTurn", "plArtist"].forEach(id => $(id).classList.add("hidden")); $("plStatus").textContent = "部屋が閉じられました"; $("buzzBtn").disabled = true; return; }
+  const me = (S.players || {})[myPid];
+  if (me && me.joinedAt && me.joinedAt !== myJoin.at) saveJoin({ at: me.joinedAt });
   const buzzes = sortedBuzzes(), locked = S.locked || {};
   const myBuzzIdx = buzzes.findIndex(b => b.pid === myPid);
   if (myBuzzIdx < 0 && meta.state === "waiting") buzzSent = false;

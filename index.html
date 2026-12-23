@@ -682,7 +682,7 @@
   <div class="hp-prep">
     <div class="hp-src">
       <h4>⌨ 入力式モード</h4>
-      <p>部屋を作るときに<kbd>入力式</kbd>を選ぶと、答え合わせをアプリがします。早押しした人の端末に文字が4つずつ出るので、曲名を1文字ずつ選びます（1文字5秒）。全部合えば<b>2点</b>です。間違いや時間切れは不正解で、次の人が1文字目から答えます。Spotifyかファイルの曲が必要です。</p>
+      <p>部屋を作るときに<kbd>入力式</kbd>を選ぶと、答え合わせをアプリがします。早押しした人の端末に文字が4つずつ出るので、曲名を1文字ずつ選びます（1文字5秒）。全部合えば<b>2点</b>です。間違いや時間切れは不正解で、次の人が1文字目から答えます。「(feat. ○○)」のような付け足しは省いて出題します。だれも分からないときは、出題者が<kbd>答えを見せて終わる</kbd>を押します。Spotifyかファイルの曲が必要です。</p>
     </div>
     <div class="hp-src">
       <h4>🎧 ソロモード</h4>
@@ -857,6 +857,7 @@
     <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
     <button id="btnNext" class="bigbtn sub">次の問題へ<small>（早押しをリセット）</small></button>
   </div>
+  <button id="btnShowAnswer" class="bigbtn sub hidden">答えを見せて終わる</button>
   <p id="hostMode" class="hidden"></p>
   <button id="hostNow" class="nowplaying hidden"></button>
   <div id="hostResult" class="result hidden"></div>
@@ -999,7 +1000,8 @@
                 quiz（いまの1文字。{ no: 出題ごとの番号, pid, name, i: 何文字目か, cells: 当たった文字と空白だけを入れた配列（まだの文字は ""）,
                 opts: 候補4つ, 不正解になった直後だけ out: true と ng: 選んだ文字（時間切れは ""） }。正解の文字がどれかは入れない）,
                 pick（回答者が書く。{ no, pid, c: 選んだ候補の番号 }）,
-                tries（この問題で不正解になった人。{ playerId: { got: 当たっていた所まで, ng } }）
+                tries（この問題で不正解になった人。{ playerId: { got: 当たっていた所まで, ng } }）,
+                shown（出題者が「答えを見せて終わる」で終えた問題なら true）
      players/{playerId} : { name, joinedAt }（joinedAt はこの部屋に最初に入った時刻。入り直しやつながり直しでは変えない）
      buzzes/{playerId}  : { name, at }  ← at はサーバー時刻。1人1ノード＝二重登録不可の構造
      locked/{playerId}  : true（その問題で不正解になった人）
@@ -2142,6 +2144,7 @@ function renderNow(){
     el.textContent = !visible ? "" : shown && !nameSecret() ? (playing ? "♪ " : "⏸ ") + track.name + (track.artist ? " ／ " + track.artist : "")
       : (playing ? "♪ 再生中" : "⏸ 停止中") + (nameSecret() ? "" : "（タップで曲名を表示）");
   };
+  $("btnShowAnswer").disabled = !spAnswerTrack && !qz; // 曲が分かるまでは、見せる答えがない
   const flPlaying = !$("fileAudio").paused;
   put("spNow", spNowTrack, spShowName, spPlaying, !!spNowTrack);
   put("fileNow", flNowTrack, flShowName, flPlaying, !!flNowTrack);
@@ -2663,6 +2666,20 @@ function titleCells(title){
   const s = String(title || "").normalize("NFC").trim();
   return window.Intl && Intl.Segmenter ? [...new Intl.Segmenter("ja", { granularity: "grapheme" }).segment(s)].map(x => x.segment) : Array.from(s);
 }
+/* 出題に使う短い曲名。「 - 」より後ろと、末尾の括弧書き（（）・()・【】。続いていればくり返し）を省く。何も残らなければ元の曲名を使う。答えの表示には使わない */
+function shortTitle(title){
+  const full = String(title || "").trim(), kinds = [["(（", ")）"], ["【", "】"]];
+  let s = full.split(/\s-\s/)[0].trim();
+  for (;;) {
+    const kind = kinds.find(k => s && k[1].includes(s.slice(-1)));
+    if (!kind) break;
+    let i = s.length, depth = 0;                 // 括弧の中に括弧があっても、対になる始まりまでさかのぼる
+    do { i--; if (kind[1].includes(s[i])) depth++; else if (kind[0].includes(s[i])) depth--; } while (depth && i > 0);
+    if (depth) break;                            // 始まりの括弧がない
+    s = s.slice(0, i).trim();
+  }
+  return s || full;
+}
 /* 見た目では区別できない文字（全角と半角、大文字と小文字、ツとッ、ヘとへ など）は、同じ候補の中に並べない */
 const LOOK_FROM = "ぁぃぅぇぉっゃゅょゎァィゥェォッャュョヮヵヶへべぺりl1|0ー一―—–‐−二口力夕工卜八才千三〜’‘”“", LOOK_TO = "あいうえおつやゆよわアイウエオツヤユヨワカケヘベペリiiio-------ニロカタエトハオチミ~''\"\"";
 const lookKey = c => Array.from(c.normalize("NFKC").toLowerCase().normalize("NFC")).map(x => { const i = LOOK_FROM.indexOf(x); return i < 0 ? x : LOOK_TO[i]; }).join("");
@@ -2676,8 +2693,8 @@ function makeOptions(right, pool){
   return shuffled(out);
 }
 function qzNew(pid, name, track){
-  const pool = new Set(), cells = titleCells(track.name);
-  (flTracks.includes(track) ? flTracks : spTracks).forEach(x => { if (x !== track && x.name !== track.name) titleCells(x.name).forEach(c => { if (!isSpace(c)) pool.add(c); }); });
+  const pool = new Set(), title = shortTitle(track.name), cells = titleCells(title);
+  (flTracks.includes(track) ? flTracks : spTracks).forEach(x => { const other = shortTitle(x.name); if (other !== title) titleCells(other).forEach(c => { if (!isSpace(c)) pool.add(c); }); });
   clearTimeout(qzTimer);
   qzTrack = track;
   qz = { q: S.meta.qnum, pid, name, track, cells, pool: [...pool], i: cells.findIndex(c => !isSpace(c)), no: "", opts: [], open: false };
@@ -2699,7 +2716,7 @@ function qzAnswer(no, c){ // c：選んだ候補の番号。-1 は時間切れ
   else if (soloOn) soloWin();
   else hostJudge(qz.pid, "title", qz.track);
 }
-const typeClear = () => isType() ? { "meta/quiz": null, "meta/pick": null, "meta/tries": null } : {}; // 問題が変わるときに消すもの
+const typeClear = () => isType() ? { "meta/quiz": null, "meta/pick": null, "meta/tries": null, "meta/shown": null } : {}; // 問題が変わるときに消すもの
 const nobodyWaits = q => () => isType() && S.meta.state === "open" && S.meta.qnum === q && !currentAnswerer();
 function allOut(){ const pids = Object.keys(S.players || {}); return !!S.meta.tries && pids.length > 0 && pids.every(isOut); } // 部屋にいる全員が不正解か
 /* ホストだけ。部屋の変化のたびに、いまの回答者と出題の状態を合わせる（退室や通信切れで回答者が替わったときも、ここで次の人へ移る） */
@@ -2713,7 +2730,7 @@ function syncQuiz(){
   if (ans && spAnswerTrack) { qzNew(ans.pid, ans.name, spAnswerTrack); qzAsk(); return; }
   if (m.quiz || m.turn) roomRef().child("meta").update({ quiz: null, turn: null, pick: null }).catch(() => {});
   if (ans) { again(300); return; }               // 曲がまだ流れ始めていない。流れたら出題する
-  if (allOut()) { typeMiss(); return; }
+  if (allOut()) { typeMiss(qzTrack, false); return; }
   if (autoStop) resumeAfterJudge(nobodyWaits(m.qnum), 0); // 回答者がいなくなり、待っている人もいない：曲の続きを流す
 }
 function typeFail(ng){
@@ -2723,12 +2740,21 @@ function typeFail(ng){
   const nobody = nobodyWaits(q);
   if (nobody() && !allOut()) try { resumeAfterJudge(nobody, 650); } catch (e) {}
 }
-function typeMiss(){ // 全員が不正解：答えを出して、この問題を終わりにする。曲は止めたままにする
+function typeMiss(track, shown){ // 正解者なし：答えを出して、この問題を終わりにする。曲は止めたままにする
   const q = S.meta.qnum;
   if (judgedQnum === q) return;
   judgedQnum = q; clearAutoStop(); spNextPending = true;
-  roomRef().child("meta").update({ state: "judged", winnerId: null, winnerName: null, winPoints: null, turn: null, quiz: null, pick: null,
-    ...(qzTrack ? { answerTitle: qzTrack.name, answerArtist: qzTrack.artist } : {}) }).catch(() => { judgedQnum = null; });
+  roomRef().child("meta").update({ state: "judged", winnerId: null, winnerName: null, winPoints: null, turn: null, quiz: null, pick: null, ...(shown ? { shown: true } : {}),
+    ...(track ? { answerTitle: track.name, answerArtist: track.artist } : {}) }).catch(() => { judgedQnum = null; });
+}
+const missText = () => S.meta.shown ? "😢 正解者なし" : "😢 全員不正解でした";
+function hostShowAnswer(){ // 「答えを見せて終わる」：だれも押していなくても、回答の途中でも、この問題を終わりにする
+  if (role !== "host" || soloOn || !isType() || S.meta.state !== "open" || judgedQnum === S.meta.qnum) return;
+  const track = qz ? qz.track : spAnswerTrack;
+  if (!track) return;
+  qzStop(); hostTouched(false);                  // 出題と、自動再開の待ちを取り消す
+  if (audio().playing()) audio().pause(false);
+  typeMiss(track, true);
 }
 /* 「早押し開始」で流そうとした曲が流れなかったら、答えがなく出題できないので待機に戻す */
 function typeWatchPlay(played){
@@ -2737,7 +2763,7 @@ function typeWatchPlay(played){
   Promise.resolve(played).catch(() => false).then(ok => {
     typeStarting = false;
     if (role !== "host" || soloOn || !isType() || S.meta.state !== "open" || S.meta.qnum !== q) return;
-    if (ok || spAnswerTrack || audio().playing()) { hostRender(); return; }
+    if (ok || spAnswerTrack || audio().playing()) { hostRender(); fitAll(); return; }
     typeNote = "⚠ 曲を流せなかったので、待機に戻しました。曲の欄のお知らせを確かめて、もう一度「早押し開始」を押してください。";
     roomRef().update({ ...clearPaths(S, ["buzzes", "locked"]), "meta/state": "waiting", "meta/turn": null, ...typeClear() }).catch(() => {});
   });
@@ -2935,7 +2961,7 @@ function hostRender(){
   $("btnStart").disabled = meta.state !== "waiting";
   const res = $("hostResult");
   if (meta.state === "judged" && (meta.winnerName || isType())) {
-    res.textContent = meta.winnerName ? "🎉 " + meta.winnerName + " さん正解！" : "😢 全員不正解でした";
+    res.textContent = meta.winnerName ? "🎉 " + meta.winnerName + " さん正解！" : missText();
     addPoints(res, meta); addAnswer(res, meta);
     res.classList.remove("hidden");
   } else { res.textContent = ""; res.classList.add("hidden"); }
@@ -2944,6 +2970,7 @@ function hostRender(){
     $("hostMode").textContent = lost ? "⚠ この問題は曲が分からなくなったため、続けられません。「次の問題へ」を押してください。" : typeNote || "⌨ 入力式：答え合わせはアプリがします";
     renderNow();
   }
+  $("btnShowAnswer").classList.toggle("hidden", !isType() || meta.state !== "open");
   $("hostMode").className = !isType() ? "hidden" : $("hostMode").textContent.startsWith("⚠") ? "msg" : "small";
   renderSlots("hostSlots", isType() && meta.state === "open" ? meta.quiz : null);
   // 早押しランキング
@@ -3236,7 +3263,7 @@ function playerRender(){
     btn.disabled = true;
     const win = meta.winnerId === myPid;
     st.textContent = "判定ずみ"; st.className = "statebox";
-    res.textContent = win ? "🎉 せいかい！おめでとう！" : meta.winnerId || !isType() ? "🎉 " + (meta.winnerName || "") + " さんの正解でした" : "😢 全員不正解でした";
+    res.textContent = win ? "🎉 せいかい！おめでとう！" : meta.winnerId || !isType() ? "🎉 " + (meta.winnerName || "") + " さんの正解でした" : missText();
     addPoints(res, meta); addAnswer(res, meta);
     res.className = "result" + (win ? "" : " lose");
     res.classList.remove("hidden");
@@ -3302,7 +3329,7 @@ function screenRender(){
   $("scFinal").classList.toggle("hidden", !atResult()); renderChamp("scFinal", "scPodium");
   // 答えは正解が確定してからだけ出す。それ以外では文字ごと消す
   const title = judged && meta.answerTitle ? meta.answerTitle : "";
-  $("scWinner").textContent = !judged ? "" : isType() && !meta.winnerId ? "😢 全員不正解でした" : "🎉 " + (meta.winnerName || "") + " さん正解！";
+  $("scWinner").textContent = !judged ? "" : isType() && !meta.winnerId ? missText() : "🎉 " + (meta.winnerName || "") + " さん正解！";
   $("scTitle").textContent = title ? "♪ " + title : "";
   $("scArtist").textContent = title && meta.answerArtist ? meta.answerArtist : "";
   $("scPoints").textContent = judged ? pointsText(meta) : "";
@@ -3408,6 +3435,7 @@ $("btnCreateRoom").addEventListener("click", createRoom);
 $("btnJoin").addEventListener("click", joinRoom);
 $("btnStart").addEventListener("click", hostStart);
 $("btnNext").addEventListener("click", hostNext);
+$("btnShowAnswer").addEventListener("click", hostShowAnswer);
 $("btnCloseRoom").addEventListener("click", hostCloseRoom);
 $("btnFinal").addEventListener("click", hostFinal);
 $("btnFinalNext").addEventListener("click", () => { if (Date.now() - finalAt > 700) hostFinalNext(); });

@@ -676,6 +676,7 @@
     </div>
   </div>
   <p class="hp-note">⏱ カウントが0になっても、自動では移りません。</p>
+  <p class="hp-note">🏳️ だれも分からないときは、出題者が<kbd>この曲を諦める</kbd>を押すと、得点なしで答えが出て、曲がサビから流れます。</p>
   <p class="hp-note">🎨 参加者が4人以上のときは、出題者が<kbd>チーム分け</kbd>を押すと、2〜6チーム（1チーム最大20人）に分かれて、チームの合計点で競えます。チーム数は、人数に合わせて出題者が選べます。ランダムに分けるか、参加者が自分でチームを選ぶかを、出題者が決められます。チーム名は出題者が変えられます。チーム戦の結果発表では、チームの順位に続けて、個人の3位から1位も発表します。</p>
 
   <h3>ほかの遊び方</h3>
@@ -857,6 +858,7 @@
     <button id="btnStart" class="bigbtn host">▶ 早押し開始</button>
     <button id="btnNext" class="bigbtn sub">次の問題へ<small>（早押しをリセット）</small></button>
   </div>
+  <button id="btnGiveUp" class="bigbtn sub hidden">この曲を諦める</button>
   <button id="btnShowAnswer" class="bigbtn sub hidden">答えを見せて終わる</button>
   <p id="hostMode" class="hidden"></p>
   <button id="hostNow" class="nowplaying hidden"></button>
@@ -2235,7 +2237,7 @@ function chorusAt(track){
      ready … 流せる曲があるか　　prime … ボタンを押した処理の中で必要な準備　　playNext … 次の曲を流す
      started … この音源で再生を始めたか　　canPause / pause … 1位の早押しでの自動停止（止まったかを返す）　　stop … 部屋を閉じるとき
      playing … 鳴っているか（流し始める途中も含む）
-     canResume / resume … 判定の後の自動再開（流せたかを返す。位置 at を渡すと、そこへ移して流す）。canResume は「止めたのがこの問題の曲か」（再生に失敗した問題で、前の曲を流さないため） */
+     canResume / resume … 判定の後の自動再開（流せたかを返す。位置 at を渡すと、そこへ移して流す）。seek … 流したまま、位置だけ移す。canResume は「止めたのがこの問題の曲か」（再生に失敗した問題で、前の曲を流さないため） */
 /* 再生中の曲の表示。上部（hostNow）は選んでいる音源の曲、音源欄の中（spNow / fileNow）はそれぞれの曲を、同じ文面と状態で出す。
    曲名は答えなので、既定では隠し、タップで切り替える */
 const nameSecret = () => isType() && !(S.meta.state === "judged" && !spManualAdvanced); // 入力式・ソロ：問題が終わるまで、出題する端末でも曲名を出さない
@@ -2247,6 +2249,7 @@ function renderNow(){
     el.textContent = !visible ? "" : shown && !nameSecret() ? (playing ? "♪ " : "⏸ ") + track.name + (track.artist ? " ／ " + track.artist : "")
       : (playing ? "♪ 再生中" : "⏸ 停止中") + (nameSecret() ? "" : "（タップで曲名を表示）");
   };
+  $("btnGiveUp").disabled = !canGiveUp();
   $("btnShowAnswer").disabled = !spAnswerTrack && !qz; // 曲が分かるまでは、見せる答えがない
   const flPlaying = !$("fileAudio").paused;
   put("spNow", spNowTrack, spShowName, spPlaying, !!spNowTrack);
@@ -2258,11 +2261,11 @@ const LS_SOURCE = "introdon_source";
 const AUDIO = {
   spotify: { ready: () => spTracks.length > 0 && spIsConnected(), prime: spActivate, playNext: spPlayNext, started: () => spStarted,
              canPause: spIsConnected, pause: spotifyPause,
-             canResume: () => !spStarted || !!spAnswerTrack, resume: (still, at, wanted) => spotifyPlay(still).then(ok => { if (ok && at !== null) spotifySeek(at, wanted).catch(() => {}); return ok; }), playing: () => spPlaying || spPlayPending > 0,
+             canResume: () => !spStarted || !!spAnswerTrack, resume: (still, at, wanted) => spotifyPlay(still).then(ok => { if (ok && at !== null) spotifySeek(at, wanted).catch(() => {}); return ok; }), seek: (at, wanted) => { spotifySeek(at, wanted).catch(() => {}); }, playing: () => spPlaying || spPlayPending > 0,
              stop: () => { spotifyPause(false); spStarted = false; spRenderPlaylist(); } },
   file:    { ready: () => flTracks.length > 0, prime: () => {}, playNext: flPlayNext, started: () => !!flNowTrack,
              canPause: () => !$("fileAudio").paused, pause: flPause,
-             canResume: () => !!flNowTrack, resume: flResume, playing: () => !$("fileAudio").paused,
+             canResume: () => !!flNowTrack, resume: flResume, seek: at => { try { $("fileAudio").currentTime = at; } catch (e) {} }, playing: () => !$("fileAudio").paused,
              stop: () => { flPause(false); flStarted = false; flNowTrack = null; flRender(); } }
 };
 let audioSource = localStorage.getItem(LS_SOURCE) === "file" ? "file" : "spotify";
@@ -2279,6 +2282,7 @@ function renderSource(){
      大正解・曲のみ正解 … サビ（chorusAt）から1回流す　　不正解・アーティストのみ正解 … ほかに待っている人がいなければ、止めた位置から流し、次の早押しでまた止める（同じ問題の中でくり返す） */
 let autoStop = null;                             // いま効いている自動停止の結果（true か、止まったかを返す Promise）。なければ null
 let resumingStop = null;                         // 再開を頼んだが、まだ流せていない自動停止。流せる前に次の人が押したら autoStop に戻す
+let resumeSent = false;                          // その再開を、もう音源に頼んだか（false なら、まだ待っている途中）
 let autoResumeSeq = 0;                           // 増やすと、まだ流していない自動再開を取り消す
 let manualPaused = false;                        // ホストが自分で一時停止したままか
 function clearAutoStop(){ autoStop = resumingStop = null; }
@@ -2295,9 +2299,10 @@ function resumeAfterJudge(still, delayMs, chorus){ // still：まだ流してよ
   const stopped = autoStop, seq = ++autoResumeSeq, track = spAnswerTrack;
   autoStop = null;
   if (!stopped) return;
-  resumingStop = stopped;
+  resumingStop = stopped; resumeSent = false;
   const go = () => {
     if (!audio().canResume()) return;
+    resumeSent = true;
     audio().resume(still, chorus ? chorusAt(track) : null, () => seq === autoResumeSeq && role === "host" && still()).then(ok => { if (ok && resumingStop === stopped) resumingStop = null; }).catch(() => {});
   };
   audio().prime();
@@ -2850,7 +2855,7 @@ function typeMiss(track, shown){ // 正解者なし：答えを出して、こ�
   roomRef().child("meta").update({ state: "judged", winnerId: null, winnerName: null, winPoints: null, turn: null, quiz: null, pick: null, ...(shown ? { shown: true } : {}),
     ...(track ? { answerTitle: track.name, answerArtist: track.artist } : {}) }).catch(() => { judgedQnum = null; });
 }
-const missText = () => S.meta.shown ? "😢 正解者なし" : "😢 全員不正解でした";
+const missText = () => isType() && !S.meta.shown ? "😢 全員不正解でした" : "😢 正解者なし";
 function hostShowAnswer(){ // 「答えを見せて終わる」：だれも押していなくても、回答の途中でも、この問題を終わりにする
   if (role !== "host" || soloOn || !isType() || S.meta.state !== "open" || judgedQnum === S.meta.qnum) return;
   const track = qz ? qz.track : spAnswerTrack;
@@ -2858,6 +2863,19 @@ function hostShowAnswer(){ // 「答えを見せて終わる」：だれも押�
   qzStop(); hostTouched(false);                  // 出題と、自動再開の待ちを取り消す
   if (audio().playing()) audio().pause(false);
   typeMiss(track, true);
+}
+/* 「この曲を諦める」（出題者が判定する部屋）：得点なしでこの問題を終わりにし、正解のときと同じように、答えを出して曲をサビから流す。
+   アプリで曲を流す準備ができているのに曲が決まっていない（流れ始める前・流せなかった）間は使えない。別の機械で流しているときは、答えなしで終わる */
+const canGiveUp = () => role === "host" && !soloOn && !isType() && !!S.meta && S.meta.state === "open" && judgedQnum !== S.meta.qnum && (!!spAnswerTrack || !audio().ready());
+function hostGiveUp(){
+  if (!canGiveUp()) return;
+  const track = spAnswerTrack, playing = audio().playing();
+  const stopped = autoStop || (resumeSent ? null : resumingStop); // 早押しで止めたまま。不正解の後の再開を待っている途中も含む
+  typeMiss(track, false);
+  const still = () => !!S.meta && S.meta.state !== "open";
+  if (stopped || (track && !playing && !manualPaused)) { autoStop = stopped || true; resumeAfterJudge(still, 0, true); return; } // 後の条件は、曲が最後まで流れて止まっていたとき
+  const at = chorusAt(track), seq = ++autoResumeSeq;
+  if (playing && at !== null) audio().seek(at, () => seq === autoResumeSeq && role === "host" && still());
 }
 /* 「早押し開始」で流そうとした曲が流れなかったら、答えがなく出題できないので待機に戻す */
 function typeWatchPlay(played){
@@ -3069,7 +3087,7 @@ function hostRender(){
   else { st.textContent = "待機中（「早押し開始」で曲と受付が始まります）"; st.className = "statebox"; }
   $("btnStart").disabled = meta.state !== "waiting";
   const res = $("hostResult");
-  if (meta.state === "judged" && (meta.winnerName || isType())) {
+  if (meta.state === "judged") {
     res.textContent = meta.winnerName ? "🎉 " + meta.winnerName + " さん正解！" : missText();
     addPoints(res, meta); addAnswer(res, meta);
     res.classList.remove("hidden");
@@ -3079,6 +3097,7 @@ function hostRender(){
     $("hostMode").textContent = lost ? "⚠ この問題は曲が分からなくなったため、続けられません。「次の問題へ」を押してください。" : typeNote || "⌨ 入力式：答え合わせはアプリがします";
     renderNow();
   }
+  $("btnGiveUp").classList.toggle("hidden", isType() || meta.state !== "open"); $("btnGiveUp").disabled = !canGiveUp();
   $("btnShowAnswer").classList.toggle("hidden", !isType() || meta.state !== "open");
   $("hostMode").className = !isType() ? "hidden" : $("hostMode").textContent.startsWith("⚠") ? "msg" : "small";
   renderSlots("hostSlots", isType() && meta.state === "open" ? meta.quiz : null);
@@ -3372,7 +3391,7 @@ function playerRender(){
     btn.disabled = true;
     const win = meta.winnerId === myPid;
     st.textContent = "判定ずみ"; st.className = "statebox";
-    res.textContent = win ? "🎉 せいかい！おめでとう！" : meta.winnerId || !isType() ? "🎉 " + (meta.winnerName || "") + " さんの正解でした" : missText();
+    res.textContent = win ? "🎉 せいかい！おめでとう！" : meta.winnerId ? "🎉 " + (meta.winnerName || "") + " さんの正解でした" : missText();
     addPoints(res, meta); addAnswer(res, meta);
     res.className = "result" + (win ? "" : " lose");
     res.classList.remove("hidden");
@@ -3438,7 +3457,7 @@ function screenRender(){
   $("scFinal").classList.toggle("hidden", !atResult()); renderChamp("scFinal", "scPodium");
   // 答えは正解が確定してからだけ出す。それ以外では文字ごと消す
   const title = judged && meta.answerTitle ? meta.answerTitle : "";
-  $("scWinner").textContent = !judged ? "" : isType() && !meta.winnerId ? missText() : "🎉 " + (meta.winnerName || "") + " さん正解！";
+  $("scWinner").textContent = !judged ? "" : !meta.winnerId ? missText() : "🎉 " + (meta.winnerName || "") + " さん正解！";
   $("scTitle").textContent = title ? "♪ " + title : "";
   $("scArtist").textContent = title && meta.answerArtist ? meta.answerArtist : "";
   $("scPoints").textContent = judged ? pointsText(meta) : "";
@@ -3546,6 +3565,7 @@ $("btnJoin").addEventListener("click", joinRoom);
 $("btnStart").addEventListener("click", hostStart);
 $("btnNext").addEventListener("click", hostNext);
 $("btnShowAnswer").addEventListener("click", hostShowAnswer);
+$("btnGiveUp").addEventListener("click", hostGiveUp);
 $("btnCloseRoom").addEventListener("click", hostCloseRoom);
 $("btnFinal").addEventListener("click", hostFinal);
 $("btnFinalNext").addEventListener("click", () => { if (Date.now() - finalAt > 700) hostFinalNext(); });
